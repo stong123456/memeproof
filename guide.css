@@ -1,0 +1,67 @@
+.guide-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.guide-pair article {
+  background: #fff8c9;
+  align-self: start;
+}
+.guide-pair article + article {
+  background: #eee8ff;
+}
+.guide-pair h3,
+.mp-guide summary,
+.guide-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+}
+.guide-actions {
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  font-size: 14px;
+}
+.mp-guide {
+  margin: 15px 0;
+  font-size: 14px;
+  text-align: left;
+}
+.guide-pair .mp-guide {
+  margin: 0;
+}
+.mp-guide summary,
+.guide-pair .guide-actions > a:first-child {
+  cursor: pointer;
+  background: #ffe026;
+  border: 1.5px solid #121210;
+  padding: 8px 12px;
+  border-radius: 10px;
+  width: fit-content;
+  font-weight: 700;
+}
+.mp-guide summary:after {
+  content: '+';
+  font-size: 17px;
+  line-height: 1;
+}
+.mp-guide[open] summary:after {
+  content: '−';
+}
+.mp-guide ol {
+  padding-left: 22px;
+}
+.mp-guide li p {
+  margin: 4px 0 14px;
+}
+.mp-guide summary:hover,
+.guide-pair .guide-actions > a:hover {
+  opacity: 0.8;
+}
+@media (max-width: 680px) {
+  .guide-pair {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}

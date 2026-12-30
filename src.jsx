@@ -1,4 +1,5 @@
 import { imageSources } from './images.js'
+import { Explore, PumpGuide, Ecosystem } from './Guide.jsx'
 import WalletLogin from './WalletLogin.jsx'
 import { inspectReceipt, checkFingerprint } from './receipt.js'
 import { Alerts, DNA } from './Intel.jsx'
@@ -650,6 +651,7 @@ function App() {
           ))}
         </>
       )}
+      {home && <Explore verify={verify} />}
       <footer>memeproof.fun　·　每分钟尝试刷新　·　历史履约无法保证投资安全</footer>
       {verifying && <Verifier initial={verifying === true ? null : verifying} close={() => verify(null)} />}
       {p && (
@@ -699,6 +701,7 @@ function App() {
                 {p.creator && <p>创建者　{p.creator}</p>}
                 <div className="links">
                   <Chart p={p} detail />
+                  {p.id.startsWith('0x') && <Ecosystem />}
                   {p.url !== 'https://pump.fun/coin/' + p.id && projectLink(p.url) && (
                     <a target="_blank" rel="noreferrer" href={p.url}>
                       查看来源 <ExternalLink size={15} />
@@ -714,6 +717,9 @@ function App() {
                     复制分享
                   </button>
                 </div>
+                {(p.chain === 'Pump.fun' || p.url === 'https://pump.fun/coin/' + p.id) && (
+                  <PumpGuide key={p.id} />
+                )}
                 <h3>承诺追踪</h3>
                 {p.id.startsWith('0x') ? (
                   <p>X Layer 项目尚无自动声明来源。</p>

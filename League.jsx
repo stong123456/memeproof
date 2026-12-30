@@ -13,6 +13,7 @@ import {
   ArrowRight,
   LoaderCircle,
 } from 'lucide-react'
+import { PumpGuide } from './Guide.jsx'
 import { Passport } from './Intel.jsx'
 import { passport, decisions } from './passport.js'
 import './league.css'
@@ -249,6 +250,7 @@ export default function League({ wallet, pump, open, verify, Avatar, legacy, ref
           按提交顺序统计已结算判断，跳过待结算和证据不足的记录。判断与服务器签名保存在服务端，登录后理由和战绩随钱包同步。游客理由只存本机，清除站点数据会丢失游客身份。请下载凭证留存。
         </p>
       </details>
+      <PumpGuide />
       {notice && (
         <p role="status" className="league-success">
           {notice}
