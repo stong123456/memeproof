@@ -70,7 +70,7 @@ function App(){
  return <article key={p.id}><div className="row"><button className="identity" onClick={()=>open(p)}><Avatar p={p}/><div><strong>${p.symbol}</strong><small>{p.name}</small></div></button>{star(p)}</div>
  <button className="address" onClick={()=>copy(p.id)}>{short(p.id)} <Copy size={14}/></button>
  <div className="numbers"><div>市值<b>{usd(p.cap)}</b></div><div>24h 交易量<b>{usd(p.volume)}</b></div></div>
- <button className="row bottom" onClick={()=>open(p)}><label>{p.claim?'CTO · Solana':p.chain}</label>查看档案 <ArrowRight size={17}/></button></article>}
+ <button className="row bottom" onClick={()=>open(p)}><label>{p.directoryTime?'X Layer · 目录':p.claim?'CTO · Solana':p.chain}</label>查看档案 <ArrowRight size={17}/></button></article>}
  function grid(a){return a?.length?<div className="grid">{a.map(card)}</div>:<p>{a===null||busy?'正在读取来源…':a===false?'查询失败，请稍后重试。':page==='我的关注'?'点项目右上角的星标，保存到本机。':'暂无匹配数据，请检查名称或地址。'}</p>}
  const home=page==='首页',p=selected
  const watched=saved.map(s=>all.find(a=>a.id===s.id)||{...s,cap:null,volume:null})
@@ -100,12 +100,12 @@ function App(){
  {page==='CTO Watch'&&<p>DEX Screener 收录的 Solana 社区接管申领。申领本身不能证明链上权限已经移交。</p>}
  {page==='MemeLeague'?<><p>判断下列项目能否完成 Pump.fun 联合曲线。选择仅保存在本机，暂不计分。</p>{challenges.length===0&&<p>当前来源中暂无可参与项目。</p>}{challenges.map(a=><article className="row game" key={a.id}><button onClick={()=>open(a)}><Avatar p={a}/>{a.symbol}</button>{votes[a.id]||['能完成','不能完成'].map(v=><button className="active" key={v} onClick={()=>vote({...votes,[a.id]:v})}>{v}</button>)}</article>)}</>:grid(home?pump.slice(0,3):list)}
  {home&&<><div className="row title"><h2>X Layer 主网</h2>{block&&<a className="right" target="_blank" rel="noreferrer" href={'https://www.oklink.com/x-layer/block/'+block.height}><Blocks size={18}/>#{block.height} · {block.count} 笔交易 ↗</a>}</div>
- {grid(x.slice(0,3))}<p>区块时间 {time(block?.time)} · 交易池数据来自 GeckoTerminal，包含非 Meme 资产。</p>
+ {grid(x.slice(0,3))}<p>区块时间 {time(block?.time)} · {x[0]?.directoryTime?'行情源限流，暂仅展示 GeckoTerminal 交易池目录（采集于 '+time(x[0].directoryTime)+'），市值和交易量暂缺。':'交易池数据来自 GeckoTerminal，包含非 Meme 资产。'}</p>
  <div className="row title"><h2>社区接管动态</h2><button className="right" onClick={()=>nav('CTO Watch')}>CTO Watch <ArrowRight size={18}/></button></div>
  {cto.slice(0,4).map(a=><button key={a.id} className="feed" onClick={()=>open(a)}><Avatar p={a}/><b>{a.symbol}</b><small>{time(a.claim)}</small><ChevronRight/></button>)}</>}
  <footer>memeproof.fun　·　每分钟尝试刷新　·　市场数据不代表承诺已兑现</footer>
  {p&&<div className="shade" onMouseDown={e=>e.target===e.currentTarget&&open(null)}><article role="dialog" aria-modal="true"><div className="row"><Avatar key={p.id} p={p}/><h2>{p.symbol}</h2>{star(p)}<button onClick={()=>open(null)}><X/></button></div>
- {p.archive?<Evidence key={p.archive} id={p.id} archive={p.archive}/>:<><p>{p.name} · {p.chain}{p.dex?' / '+p.dex:''}</p><button className="wrap" onClick={()=>copy(p.id)}>{p.id}<Copy size={16}/></button>
+ {p.archive?<Evidence key={p.archive} id={p.id} archive={p.archive}/>:<>{p.directoryTime&&<p>行情暂缺 · 交易池资料采集于 {time(p.directoryTime)}</p>}<p>{p.name} · {p.chain}{p.dex?' / '+p.dex:''}</p><button className="wrap" onClick={()=>copy(p.id)}>{p.id}<Copy size={16}/></button>
  <div className="numbers"><div>市值<b>{usd(p.cap)}</b></div><div>24h 交易量<b>{usd(p.volume)}</b></div></div>
  {p.claim&&<p>社区申领时间 {time(p.claim)} · 权限移交待核实</p>}
  {p.description&&<><b>来源简介 · 未核实</b><p>{p.description}</p></>}

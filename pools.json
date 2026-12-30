@@ -1,0 +1,125 @@
+{
+  "time": 1798637166853,
+  "rows": [
+    {
+      "id": "0xb6ceceab302e2e4948951ee7843fc24e92933061",
+      "name": "USDC / USDG 0.01%",
+      "symbol": "USDC",
+      "url": "https://www.geckoterminal.com/x-layer/pools/0xbb9a35f790ea6ea9763b99e885f33bcf95860d40",
+      "chain": "X Layer",
+      "pool": "0xbb9a35f790ea6ea9763b99e885f33bcf95860d40"
+    },
+    {
+      "id": "0x779ded0c9e1022225f8e0630b35a9b54be713736",
+      "name": "USD₮0 / WOKB 0.05%",
+      "symbol": "USD₮0",
+      "url": "https://www.geckoterminal.com/x-layer/pools/0xe3be6a0137f1b0602fc1a4841686f43b340a5082",
+      "chain": "X Layer",
+      "pool": "0xe3be6a0137f1b0602fc1a4841686f43b340a5082"
+    },
+    {
+      "id": "0x4ae46a509f6b1d9056937ba4500cb143933d2dc8",
+      "name": "USDG / WOKB 0.05%",
+      "symbol": "USDG",
+      "url": "https://www.geckoterminal.com/x-layer/pools/0x5d7e3ad08b0c52e460787677b0632cd024df437c",
+      "chain": "X Layer",
+      "pool": "0x5d7e3ad08b0c52e460787677b0632cd024df437c"
+    },
+    {
+      "id": "0x8e2eed8b8b5e13ea7bf38e50d7821d2c57309072",
+      "name": "wSPCXx / USDG 0.05%",
+      "symbol": "wSPCXx",
+      "url": "https://www.geckoterminal.com/x-layer/pools/0x535aabfaf9a6fbc1a04317b98885706dc6bf1650",
+      "chain": "X Layer",
+      "pool": "0x535aabfaf9a6fbc1a04317b98885706dc6bf1650"
+    },
+    {
+      "id": "0xa3382264c05ab4d5355f0d822c620bc1c090f204",
+      "name": "量子狗 / WOKB",
+      "symbol": "量子狗",
+      "url": "https://www.geckoterminal.com/x-layer/pools/0xec84e3163b65b3469d4bc90b5918fc408179f3ab",
+      "chain": "X Layer",
+      "pool": "0xec84e3163b65b3469d4bc90b5918fc408179f3ab"
+    },
+    {
+      "id": "0x338cee0effc17473e950199174ecf32ebe99f204",
+      "name": "欧意熊猫 / WOKB",
+      "symbol": "欧意熊猫",
+      "url": "https://www.geckoterminal.com/x-layer/pools/0x8df03c8ca764a8174d3d5a02d0e0c2794a744e49",
+      "chain": "X Layer",
+      "pool": "0x8df03c8ca764a8174d3d5a02d0e0c2794a744e49"
+    },
+    {
+      "id": "0xe7b000003a45145decf8a28fc755ad5ec5ea025a",
+      "name": "xETH / USDG 0.05%",
+      "symbol": "xETH",
+      "url": "https://www.geckoterminal.com/x-layer/pools/0x6e18cebfb9c5bbcf127b97a6dab026e941fff6d5",
+      "chain": "X Layer",
+      "pool": "0x6e18cebfb9c5bbcf127b97a6dab026e941fff6d5"
+    },
+    {
+      "id": "0xb415e2b53bc2ad3623bbbdb1384d70572da1698b",
+      "name": "VECT / WOKB",
+      "symbol": "VECT",
+      "url": "https://www.geckoterminal.com/x-layer/pools/0xb1adadd801bf0a6eb2eeb2700b1595195771d283",
+      "chain": "X Layer",
+      "pool": "0xb1adadd801bf0a6eb2eeb2700b1595195771d283"
+    },
+    {
+      "id": "0xe047241d241b318e95d4db9e74a077bf2b23f204",
+      "name": "OK生活 / WOKB",
+      "symbol": "OK生活",
+      "url": "https://www.geckoterminal.com/x-layer/pools/0x10742ae1028e876a1c5cdd45f21d6612fb5e8c24",
+      "chain": "X Layer",
+      "pool": "0x10742ae1028e876a1c5cdd45f21d6612fb5e8c24"
+    },
+    {
+      "id": "0x69d144e18322b8e128c881f0947c76d4001fc9e9",
+      "name": "XENO / OKB",
+      "symbol": "XENO",
+      "url": "https://www.geckoterminal.com/x-layer/pools/0xddc86f4fb8fb679b09909b697ad3005a28687bea93fa628b5552f010649beb1d",
+      "chain": "X Layer",
+      "pool": "0xddc86f4fb8fb679b09909b697ad3005a28687bea93fa628b5552f010649beb1d"
+    },
+    {
+      "id": "0x505000008de8748dbd4422ff4687a4fc9beba15b",
+      "name": "xSOL / USDG 0.05%",
+      "symbol": "xSOL",
+      "url": "https://www.geckoterminal.com/x-layer/pools/0x1284d2df2bf7dac317d219d055bd16f8259e06df",
+      "chain": "X Layer",
+      "pool": "0x1284d2df2bf7dac317d219d055bd16f8259e06df"
+    },
+    {
+      "id": "0x1ec639bd0da5b45b63f2939fc9b9bf3c36aa98bb",
+      "name": "量子猫 / WOKB",
+      "symbol": "量子猫",
+      "url": "https://www.geckoterminal.com/x-layer/pools/0x59a94ded8ad2943992a2df652d26762dbe269834",
+      "chain": "X Layer",
+      "pool": "0x59a94ded8ad2943992a2df652d26762dbe269834"
+    },
+    {
+      "id": "0xb7c00000bcdeef966b20b3d884b98e64d2b06b4f",
+      "name": "xBTC / USDG 0.05%",
+      "symbol": "xBTC",
+      "url": "https://www.geckoterminal.com/x-layer/pools/0x520f8c07a529ffb5230e76bcb8ea553d664e5b76",
+      "chain": "X Layer",
+      "pool": "0x520f8c07a529ffb5230e76bcb8ea553d664e5b76"
+    },
+    {
+      "id": "0x4c1ae29c159838fc1b224636e28e086eb69101f7",
+      "name": "wQQQx / USDC 0.05%",
+      "symbol": "wQQQx",
+      "url": "https://www.geckoterminal.com/x-layer/pools/0x2bd90724ffc80ba22ec7af8cfd2b4b51ff395b04",
+      "chain": "X Layer",
+      "pool": "0x2bd90724ffc80ba22ec7af8cfd2b4b51ff395b04"
+    },
+    {
+      "id": "0x7459784b1beae9c5558008fcba473f06bf4cf204",
+      "name": "欧气 / WOKB",
+      "symbol": "欧气",
+      "url": "https://www.geckoterminal.com/x-layer/pools/0x84bd0a2447a12aa175a50295a4293c2d77e6fa05",
+      "chain": "X Layer",
+      "pool": "0x84bd0a2447a12aa175a50295a4293c2d77e6fa05"
+    }
+  ]
+}

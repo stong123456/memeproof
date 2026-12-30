@@ -1,3 +1,4 @@
+import pools from './pools.json' with {type:'json'}
 import {discover} from './discovery.js'
 import {stats,activity} from './watchdb.js'
 import {publicPosts} from './announcements.js'
@@ -74,7 +75,13 @@ async function api(path,q){
  return {height:Number(b.number),count:b.transactions.length,time:Number(b.timestamp)*1000}
  }
  if(path==='x'||/^0x[a-f0-9]{40}$/i.test(q)){
- const a=await read(gecko+(path==='x'?'pools':'tokens/'+q+'/pools'))
+ let a
+ try{a=await read(gecko+(path==='x'?'pools':'tokens/'+q+'/pools'))}
+ catch(e){
+ const rows=pools.rows.filter(p=>!q||p.id.toLowerCase()===q.toLowerCase())
+ if(!rows.length)throw e
+ return rows.map(p=>({...p,directoryTime:pools.time}))
+ }
  return [...new Map(a.data.map(pool).filter(x=>!q||x.id.toLowerCase()===q.toLowerCase()).reverse().map(x=>[x.id,x])).values()].reverse()
  }
  if(path==='cto'){
