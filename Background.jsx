@@ -18,13 +18,13 @@ export function Background({open}){
  },[id,page])
  const total=k=>s.rows.reduce((n,a)=>n+a[k],0)
  return <div className="monitor">
- <details><summary>创建钱包监控 · {error?'读取失败':Date.now()-s.pulse<45000?'运行中':'等待心跳'}　{total('parsed')} / {total('total')} 笔已解析</summary>
+ {s.localOnly?<p>免费网页版按需查询钱包，服务休眠或重启后历史可能清空。请下载签名凭证。</p>:<details><summary>创建钱包监控 · {error?'读取失败':Date.now()-s.pulse<45000?'运行中':'等待心跳'}　{total('parsed')} / {total('total')} 笔已解析</summary>
  <p>打开 Pump.fun 档案会自动跟踪创建钱包。先收集已确认的成功交易，再逐笔解析。后台持续补历史，未解析的记录会重试。</p>
  {s.rows.map(a=><button className="feed" key={a.id} onClick={()=>{pick(a.id);turn(0);show([])}}><b>{a.symbol}</b><small>{short(a.creator)} · {a.parsed}/{a.total} · {a.issue?'节点重试中':a.done?'已翻至节点历史末页':'回补中'} · {date(a.latest)}</small></button>)}
  {id&&<><a href={'https://solscan.io/account/'+s.rows.find(a=>a.id===id)?.creator} target="_blank" rel="noreferrer">在 Solscan 查看钱包 ↗</a>
  <div className="links"><button disabled={!page} onClick={()=>turn(page-1)}>上一页</button>第 {page+1} 页<button disabled={items.length<50} onClick={()=>turn(page+1)}>下一页</button></div>
  <div className="history">{items.map(t=><a key={t.signature} target="_blank" rel="noreferrer" href={'https://solscan.io/tx/'+t.signature}>{date(t.time)} · {t.signed?'已签名':'涉及该钱包'} · {t.related?'本币净变动 '+t.delta+'（原始单位）':'其他活动'}{t.burns.length?' · 销毁':''} ↗</a>)}</div></>}
- </details>
+ </details>}
  <details><summary>公开 X 原帖 · {posts.length} 条承诺线索</summary>
  <p>从 Pump.fun 和 DEX Screener 收集公开链接，通过免费接口读取原文。只表示资料关联，未认证团队身份，也未覆盖完整时间线。</p>
  {posts.map(p=><div className="finding" key={p.mint+p.id}><a href={p.source} target="_blank" rel="noreferrer">@{p.handle} · {p.mentionsMint?'含本币地址':'归属待核实'} ↗</a><p>{p.text}</p><button onClick={()=>open({id:p.mint,chain:'Solana',symbol:short(p.mint),url:p.source})}>核对 {short(p.mint)} →</button></div>)}

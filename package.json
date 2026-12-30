@@ -6,7 +6,8 @@
     "test": "node --test",
     "dev": "vite",
     "build": "vite build",
-    "monitor": "node worker.mjs"
+    "monitor": "node worker.mjs",
+    "start": "node server.mjs"
   },
   "keywords": [],
   "author": "",
