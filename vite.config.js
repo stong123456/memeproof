@@ -1,3 +1,4 @@
+import {tracker} from './collector.js'
 const cache=new Map()
 async function read(url,body,retry=true){
  const key=url+JSON.stringify(body)
@@ -25,6 +26,7 @@ function pair(x){
  return {id:x.baseToken.address,name:x.baseToken.name,symbol:x.baseToken.symbol,chain:'Solana',url:x.url,volume:x.volume?.h24,cap:x.marketCap,price:x.priceUsd,img:x.info?.imageUrl,pool:x.pairAddress,dex:x.dexId}
 }
 async function api(path,q){
+ if(path==='claims'){if(q&&!sol.test(q))throw Error('无效地址');return monitor.get(q)}
  if(path==='proof'){
  if(sol.test(q)){
  const r=await read('https://api.mainnet-beta.solana.com',{jsonrpc:'2.0',id:1,method:'getAccountInfo',params:[q,{encoding:'jsonParsed'}]})
@@ -42,7 +44,7 @@ async function api(path,q){
  }
  if(path==='pump'){
  const a=await read('https://frontend-api-v3.pump.fun/coins/currently-live?limit=50&offset=0')
- return a.filter(x=>sol.test(x.mint)&&!x.hidden&&!x.nsfw&&!x.is_banned&&x.chain_id?.startsWith('solana')).map(x=>({id:x.mint,symbol:x.symbol,name:x.name,chain:'Pump.fun',url:'https://pump.fun/coin/'+x.mint,img:x.image_uri,description:x.description,creator:x.creator,tx:x.create_tx,complete:x.complete,volume:x.volume_24h_usd,cap:x.market_cap_usd,price:x.price_usd,pool:x.pump_swap_pool,time:x.last_trade_timestamp}))
+ return a.filter(x=>sol.test(x.mint)&&!x.hidden&&!x.nsfw&&!x.is_banned&&x.chain_id?.startsWith('solana')).map(x=>({id:x.mint,live:x.is_currently_live,symbol:x.symbol,name:x.name,chain:'Pump.fun',url:'https://pump.fun/coin/'+x.mint,img:x.image_uri,description:x.description,creator:x.creator,tx:x.create_tx,complete:x.complete,volume:x.volume_24h_usd,cap:x.market_cap_usd,price:x.price_usd,pool:x.pump_swap_pool,time:x.last_trade_timestamp}))
  }
  if(path==='block'){
  const [chain,b]=await Promise.all([rpc('eth_chainId'),rpc('eth_getBlockByNumber',['latest',false])])
@@ -66,7 +68,9 @@ async function api(path,q){
  }
  throw Error('请输入有效地址或名称')
 }
+const monitor=tracker(api)
 function setup(server){
+ monitor.start();const timer=setInterval(monitor.start,60000);timer.unref();server.httpServer?.once('close',()=>clearInterval(timer))
  server.middlewares.use('/api',async(req,res)=>{
  res.setHeader('Content-Type','application/json')
  res.setHeader('Cache-Control','no-store')
@@ -76,4 +80,5 @@ function setup(server){
  })
 }
 export default {plugins:[{name:'proof-api',configureServer:setup,configurePreviewServer:setup}]}
+
 
