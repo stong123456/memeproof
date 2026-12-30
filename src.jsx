@@ -1,3 +1,4 @@
+import { imageSources } from './images.js'
 import WalletLogin from './WalletLogin.jsx'
 import { inspectReceipt, checkFingerprint } from './receipt.js'
 import { Alerts, DNA } from './Intel.jsx'
@@ -49,14 +50,48 @@ function local(k, d) {
     },
   ]
 }
+function Chart({ p, detail = false }) {
+  const layer = /^0x[a-f0-9]{40}$/i.test(p.id)
+  if (!layer && !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(p.id)) return null
+  const pump = !layer && (p.chain === 'Pump.fun' || p.url === 'https://pump.fun/coin/' + p.id)
+  const provider = layer ? 'OKX · X Layer' : pump ? 'Pump.fun' : 'DEX Screener'
+  const href = layer
+    ? 'https://web3.okx.com/zh-hans/token/x-layer/' + p.id.toLowerCase()
+    : pump
+      ? 'https://pump.fun/coin/' + p.id
+      : 'https://dexscreener.com/solana/' + p.id
+  return (
+    <a
+      className="chart-out"
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={p.symbol + ' · ' + provider + ' 看 K 线'}
+      href={href}
+    >
+      {detail ? provider + ' · ' : ''}看 K 线 <ExternalLink size={14} />
+    </a>
+  )
+}
 function Avatar({ p }) {
-  const [bad, set] = state(false)
+  return <TokenIcon key={p.id + ':' + p.img} p={p} />
+}
+function TokenIcon({ p }) {
+  const [index, next] = state(0)
+  const url = imageSources(p.img)[index]
   return (
     <span className="avatar">
-      {!bad && /^https:\/\/(ipfs.io|cdn.dexscreener.com)\//.test(p.img) ? (
-        <img loading="lazy" referrerPolicy="no-referrer" src={p.img} onError={() => set(true)} />
-      ) : (
-        p.symbol?.slice(0, 2)
+      {[...(p.symbol || '?')].slice(0, 2).join('')}
+      {url && (
+        <img
+          key={url}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          src={url}
+          onError={() => next(index + 1)}
+          onLoad={(e) => e.currentTarget.classList.add('loaded')}
+        />
       )}
     </span>
   )
@@ -370,10 +405,13 @@ function App() {
             24h 交易量<b>{usd(p.volume)}</b>
           </div>
         </div>
-        <button className="row bottom" onClick={() => open(p)}>
-          <label>{p.directoryTime ? 'X Layer · 目录' : p.claim ? 'CTO · Solana' : p.chain}</label>查看档案{' '}
-          <ArrowRight size={17} />
-        </button>
+        <div className="row bottom chart-row">
+          <label>{p.directoryTime ? 'X Layer · 目录' : p.claim ? 'CTO · Solana' : p.chain}</label>
+          <Chart p={p} />
+          <button onClick={() => open(p)}>
+            查看档案 <ArrowRight size={17} />
+          </button>
+        </div>
       </article>
     )
   }
@@ -413,7 +451,7 @@ function App() {
     <>
       <header>
         <button className="brand" onClick={() => nav('首页')}>
-          <img src="/logo.svg" alt="" />
+          <img src="/duck-256.png" alt="" />
           MemeProof
         </button>
         <nav>
@@ -660,7 +698,8 @@ function App() {
                 )}
                 {p.creator && <p>创建者　{p.creator}</p>}
                 <div className="links">
-                  {projectLink(p.url) && (
+                  <Chart p={p} detail />
+                  {p.url !== 'https://pump.fun/coin/' + p.id && projectLink(p.url) && (
                     <a target="_blank" rel="noreferrer" href={p.url}>
                       查看来源 <ExternalLink size={15} />
                     </a>

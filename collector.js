@@ -14,10 +14,16 @@ const last = db.prepare('SELECT * FROM records WHERE id=? ORDER BY seq DESC LIMI
 const status = db.prepare(
   'SELECT * FROM records WHERE seq IN (SELECT MAX(seq) FROM records GROUP BY id) ORDER BY seq DESC LIMIT 500',
 )
+const icons = new Map()
 function record(p) {
+  if (p.img) {
+    if (icons.size >= 1000) icons.delete(icons.keys().next().value)
+    icons.set(p.id, p.img)
+  }
   const body = JSON.stringify({
     id: p.id,
     symbol: p.symbol,
+
     name: p.name,
     creator: p.creator,
     description: p.description || '',
@@ -90,6 +96,7 @@ export function tracker(api) {
       .map((x) => x.minute * 60000)
     return {
       ...p,
+      img: icons.get(p.id),
       samples,
       chain: 'Pump.fun',
       seen: row.seen,

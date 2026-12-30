@@ -115,16 +115,21 @@ async function api(path, q, local = false) {
   if (path === 'x' || (path === 'search' && /^0x[a-f0-9]{40}$/i.test(q))) {
     let a
     try {
-      a = await read(gecko + (path === 'x' ? 'pools' : 'tokens/' + q + '/pools'))
+      a = await read(gecko + (path === 'x' ? 'pools' : 'tokens/' + q + '/pools') + '?include=base_token')
     } catch (e) {
       const rows = pools.rows.filter((p) => !q || p.id.toLowerCase() === q.toLowerCase())
       if (!rows.length) throw e
       return rows.map((p) => ({ ...p, directoryTime: pools.time }))
     }
+    const images = new Map(
+      (a.included || [])
+        .filter((t) => t.type === 'token' && t.attributes?.address)
+        .map((t) => [t.attributes.address.toLowerCase(), t.attributes.image_url]),
+    )
     return [
       ...new Map(
         a.data
-          .map(pool)
+          .map((x) => pool(x, images))
           .filter(Boolean)
           .filter((x) => !q || x.id.toLowerCase() === q.toLowerCase())
           .reverse()

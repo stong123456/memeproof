@@ -13,7 +13,7 @@ const server = createServer(
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()')
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; img-src 'self' https://ipfs.io https://cdn.dexscreener.com data:; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+      "default-src 'self'; img-src 'self' https://gateway.pinata.cloud https://coin-images.coingecko.com https://ipfs.io https://cdn.dexscreener.com data:; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
     )
     const path = req.url.split('?')[0]
     if (path.startsWith('/api/')) {
@@ -32,7 +32,9 @@ const server = createServer(
     }
     const file = path === '/' ? '/index.html' : path
     if (
-      !/^\/(proof\.svg|example\.json|index\.html|logo\.svg|duck\.webp|assets\/[\w-]+\.(css|js))$/.test(file)
+      !/^\/(detective\.png|duck-(32|64|180|256|800)\.png|proof\.svg|example\.json|index\.html|logo\.svg|duck\.webp|assets\/[\w-]+\.(css|js))$/.test(
+        file,
+      )
     ) {
       res.writeHead(404).end()
       return
@@ -42,6 +44,7 @@ const server = createServer(
       const types = {
         json: 'application/json',
         html: 'text/html; charset=utf-8',
+        png: 'image/png',
         svg: 'image/svg+xml',
         webp: 'image/webp',
         css: 'text/css',

@@ -1,5 +1,6 @@
 import { validAddress, validSignature } from './solana.js'
-import { safeLink, projectLink } from './links.js'
+import { imageSources } from './images.js'
+import { projectLink } from './links.js'
 
 export const marketNumber = (n) =>
   (typeof n === 'number' || (typeof n === 'string' && n.trim() !== '')) &&
@@ -8,7 +9,7 @@ export const marketNumber = (n) =>
     ? Number(n)
     : null
 const text = (value, length = 256) => (typeof value === 'string' ? value.slice(0, length) : undefined)
-const knownImage = (value) => (safeLink(value, ['ipfs.io', 'cdn.dexscreener.com']) ? value : undefined)
+const knownImage = (value) => imageSources(value)[0]
 export function pumpCoin(x) {
   if (
     !validAddress(x?.mint) ||
@@ -45,13 +46,14 @@ export function pumpCoin(x) {
   }
 }
 
-export function pool(x) {
+export function pool(x, images) {
   const a = x?.attributes
   const id = x?.relationships?.base_token?.data?.id?.split('_').at(-1)
   if (!/^0x[0-9a-f]{40}$/i.test(id) || !/^0x[0-9a-f]{40}$/i.test(a?.address) || typeof a.name !== 'string')
     return null
   return {
     id,
+    img: knownImage(images?.get?.(id.toLowerCase())),
     symbol: text(a.name.split(' / ')[0], 80),
     name: text(a.name),
     chain: 'X Layer',
