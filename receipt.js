@@ -30,7 +30,10 @@ export function inspectReceipt(receipt) {
   if (hashText(receipt.payload) !== receipt.digest) throw Error('内容摘要不匹配，快照可能已被修改')
   const snapshot = JSON.parse(receipt.payload)
   if (snapshot?.domain !== domain) throw Error('无法识别的凭证版本')
-  if (snapshot.kind !== undefined && !['statement', 'league-pick', 'league-result'].includes(snapshot.kind))
+  if (
+    snapshot.kind !== undefined &&
+    !['dna', 'passport', 'alerts', 'statement', 'league-pick', 'league-result'].includes(snapshot.kind)
+  )
     throw Error('不支持的凭证类型')
   if (
     snapshot.claims != null &&

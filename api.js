@@ -1,3 +1,4 @@
+import { dna, personal, sweep } from './intelligence.js'
 import { pumpCoin, pool, pair, takeover } from './providers.js'
 import { apiHandler } from './http.js'
 import { fetchJson, rpcCall } from './network.js'
@@ -38,6 +39,7 @@ const dex = 'https://api.dexscreener.com/'
 const gecko = 'https://api.geckoterminal.com/api/v2/networks/x-layer/'
 
 async function api(path, q, local = false) {
+  if (path === 'dna') return dna(q, api, read)
   if (path === 'statement' && validAddress(q)) {
     const data = await monitor.get(q)
     const snapshot = statement(data)
@@ -166,6 +168,13 @@ export function startApi(server, local = false) {
     projects: () => api('pump'),
     rpc: solana,
   })
+  if (accountPool) {
+    const poll = () => sweep(api).catch(() => console.warn('提醒采集失败'))
+    poll()
+    const alerts = setInterval(poll, 60000)
+    alerts.unref()
+    server?.once('close', () => clearInterval(alerts))
+  }
   const settle = () => league.tick().catch(() => console.warn('MemeLeague 采样失败，将在下轮重试'))
   settle()
   const leagueTimer = setInterval(settle, 60000)
@@ -183,6 +192,7 @@ export function startApi(server, local = false) {
   return apiHandler({
     api,
     local,
+    personal: (req, send, name) => personal(req, send, name, league),
     signer: signerInfo,
     trustCloudflare: process.env.TRUST_CLOUDFLARE === '1',
     league: (req, res, url) => handleLeague(req, res, league, url),

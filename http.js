@@ -7,6 +7,7 @@ const digest = /^0x[0-9a-f]{64}$/
 const address = /^0x[0-9a-f]{40}$/i
 const routes = {
   claims: (q) => !q || validAddress(q),
+  dna: validAddress,
   statement: validAddress,
   archive: (q) => !q || digest.test(q),
   stored: (q) => digest.test(q),
@@ -23,9 +24,23 @@ const routes = {
     return validAddress(id) && /^\d{1,5}$/.test(page) && !extra.length
   },
   ...Object.fromEntries(
-    ['sync', 'auth', 'health', 'pump', 'x', 'block', 'cto', 'posts', 'recheck', 'signer', 'league'].map(
-      (k) => [k, (q) => q === ''],
-    ),
+    [
+      'alerts',
+      'passport',
+      'alertproof',
+      'seen',
+      'sync',
+      'auth',
+      'health',
+      'pump',
+      'x',
+      'block',
+      'cto',
+      'posts',
+      'recheck',
+      'signer',
+      'league',
+    ].map((k) => [k, (q) => q === '']),
   ),
 }
 
@@ -38,8 +53,8 @@ export function route(method, raw) {
   const post = method === 'POST'
   if (
     post
-      ? !['recheck', 'league', 'anchor', 'auth', 'sync'].includes(name)
-      : !['GET', 'HEAD'].includes(method) || name === 'recheck'
+      ? !['recheck', 'league', 'anchor', 'auth', 'sync', 'seen'].includes(name)
+      : !['GET', 'HEAD'].includes(method) || ['seen', 'recheck'].includes(name)
   )
     return { error: 405 }
   const params = url.searchParams
@@ -88,7 +103,15 @@ export function createLimiter({ now = Date.now, maxPeers = 4096, limit = 240, co
   }
 }
 
-export function apiHandler({ api, league, recheck, local = false, signer, trustCloudflare = false }) {
+export function apiHandler({
+  api,
+  personal,
+  league,
+  recheck,
+  local = false,
+  signer,
+  trustCloudflare = false,
+}) {
   const acquire = createLimiter()
   return async (req, res) => {
     res.setHeader('Content-Type', 'application/json; charset=utf-8')
@@ -116,7 +139,7 @@ export function apiHandler({ api, league, recheck, local = false, signer, trustC
       return send(413, { error: '请求过大' })
     const costly =
       req.method === 'POST' ||
-      ['statement', 'anchor', 'report', 'proof'].includes(name) ||
+      ['dna', 'passport', 'alertproof', 'statement', 'anchor', 'report', 'proof'].includes(name) ||
       (name === 'claims' && q)
     const release = acquire(clientAddress(req, trustCloudflare), costly ? 12 : 1)
     if (!release) {
@@ -131,6 +154,7 @@ export function apiHandler({ api, league, recheck, local = false, signer, trustC
         if (name === 'archive' || (name === 'anchor' && req.method !== 'POST'))
           return send(404, { error: '请导入已下载的原件' })
       }
+      if (['alerts', 'passport', 'alertproof', 'seen'].includes(name)) return await personal(req, send, name)
       if (name === 'sync') return await sync(req, send)
       if (name === 'auth') return await auth(req, res, send)
       if (name === 'signer') return send(200, signer)

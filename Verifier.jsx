@@ -227,6 +227,9 @@ export default function Verifier({ initial, close }) {
       const result = inspectReceipt(receipt)
       const label =
         new Map([
+          ['dna', 'Developer DNA'],
+          ['alerts', 'Promise Alert'],
+          ['passport', 'Proof Passport'],
           ['statement', '声明与近期版本'],
           ['league-pick', 'MemeLeague 判断'],
           ['league-result', 'MemeLeague 结算'],

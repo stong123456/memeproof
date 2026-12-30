@@ -13,6 +13,7 @@ import {
   ArrowRight,
   LoaderCircle,
 } from 'lucide-react'
+import { Passport } from './Intel.jsx'
 import { passport, decisions } from './passport.js'
 import './league.css'
 
@@ -60,8 +61,8 @@ function HunterPassport({ rows }) {
           <Trophy size={37} strokeWidth={2.3} />
         </div>
         <div>
-          <small>HUNTER PASSPORT</small>
-          <h2>猎人护照</h2>
+          <small>PROOF PASSPORT</small>
+          <h2>战绩护照</h2>
         </div>
       </div>
       <div className="metrics">
@@ -215,6 +216,7 @@ export default function League({ wallet, pump, open, verify, Avatar, legacy, ref
   return (
     <div className="league" ref={top}>
       <HunterPassport rows={history} />
+      <Passport wallet={wallet} verify={verify} />
       <div className="league-controls">
         <nav>
           {['挑战广场', '我的判断'].map((t) => (

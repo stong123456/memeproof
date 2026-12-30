@@ -1,0 +1,64 @@
+.mp-intel,
+.mp-notice {
+  color: #191a18;
+  background: #fffdf1;
+  border: 2px solid #191a18;
+  border-radius: 16px;
+  box-shadow: 3px 3px #191a18;
+  margin: 18px auto;
+  padding: 18px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: left;
+  line-height: 1.55;
+}
+.mp-intel h3,
+.mp-intel button,
+.mp-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mp-intel h3 {
+  margin: 0 0 10px;
+  font-size: 19px;
+}
+.mp-intel p {
+  font-size: 14px;
+  color: #47473f;
+  margin: 10px 0;
+}
+.mp-intel details {
+  border-top: 1px solid #dcd9bf;
+  padding: 9px 0;
+  font-size: 14px;
+}
+.mp-intel summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.mp-intel button,
+.mp-notice {
+  background: #ffe238;
+  color: #151515;
+  border: 2px solid #191a18;
+  border-radius: 10px;
+  padding: 8px 13px;
+  font-weight: 700;
+  margin-block: 10px;
+  white-space: normal;
+  height: auto;
+}
+.mp-intel a {
+  color: #24576b;
+  text-decoration: underline;
+}
+.mp-intel .anchor {
+  background: white;
+  color: #191a18;
+  padding: 12px;
+  border-radius: 10px;
+}
+.mp-intel .anchor code {
+  white-space: normal;
+}

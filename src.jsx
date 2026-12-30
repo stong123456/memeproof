@@ -1,5 +1,6 @@
 import WalletLogin from './WalletLogin.jsx'
 import { inspectReceipt, checkFingerprint } from './receipt.js'
+import { Alerts, DNA } from './Intel.jsx'
 import { useProfile } from './Profile.jsx'
 import { loadRecords, storeText } from './storage.js'
 import { safeLink as safe, projectLink } from './links.js'
@@ -431,6 +432,11 @@ function App() {
         </div>
       </header>
       {page === '我的关注' && banner}
+      <Alerts
+        key={wallet || 'guest'}
+        {...{ wallet, saved, notes, verify, open, nav }}
+        active={page === '我的关注'}
+      />
       {home && (
         <section>
           <div className="art" />
@@ -676,6 +682,7 @@ function App() {
                   <Claims verify={verify} key={p.id} id={p.id} tick={db.claims?.checked} />
                 )}{' '}
                 {!p.id.startsWith('0x') && <Evidence verify={verify} key={'ev' + p.id} id={p.id} />}
+                {!p.id.startsWith('0x') && <DNA key={'dna' + p.id} id={p.id} verify={verify} />}
                 <Proof key={p.id} id={p.id} />
                 <h3>个人记录</h3>
                 {banner}
