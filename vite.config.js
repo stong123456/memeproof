@@ -1,0 +1,79 @@
+const cache=new Map()
+async function read(url,body,retry=true){
+ const key=url+JSON.stringify(body)
+ const old=cache.get(key)
+ if(old?.until>Date.now())return old.data
+ const res=await fetch(url,{signal:AbortSignal.timeout(10000),...(body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{})})
+ if(retry && res.status>=500){await new Promise(resolve=>setTimeout(resolve,900));return read(url,body,false)} if(!res.ok)throw Error('来源暂不可用 '+res.status)
+ const data=await res.json()
+ if(data.error)throw Error('节点查询失败')
+ if(cache.size>200)cache.clear()
+ cache.set(key,{data,until:Date.now()+20000})
+ return data
+}
+async function rpc(method,params=[]){
+ return (await read('https://rpc.xlayer.tech',{jsonrpc:'2.0',id:1,method,params})).result
+}
+const dex='https://api.dexscreener.com/'
+const gecko='https://api.geckoterminal.com/api/v2/networks/x-layer/'
+const sol=/^[1-9A-HJ-NP-Za-km-z]{32,44}$/
+function pool(x){
+ const a=x.attributes
+ return {id:x.relationships.base_token.data.id.split('_')[1],symbol:a.name.split(' / ')[0],name:a.name,chain:'X Layer',url:'https://www.geckoterminal.com/x-layer/pools/'+a.address,volume:a.volume_usd.h24,cap:a.market_cap_usd,price:a.base_token_price_usd,pool:a.address}
+}
+function pair(x){
+ return {id:x.baseToken.address,name:x.baseToken.name,symbol:x.baseToken.symbol,chain:'Solana',url:x.url,volume:x.volume?.h24,cap:x.marketCap,price:x.priceUsd,img:x.info?.imageUrl,pool:x.pairAddress,dex:x.dexId}
+}
+async function api(path,q){
+ if(path==='proof'){
+ if(sol.test(q)){
+ const r=await read('https://api.mainnet-beta.solana.com',{jsonrpc:'2.0',id:1,method:'getAccountInfo',params:[q,{encoding:'jsonParsed'}]})
+ const info=r.result.value?.data?.parsed?.info
+ if(!info||!('mintAuthority' in info))throw Error('无可用记录')
+ return {slot:r.result.context.slot,mint:info.mintAuthority,freeze:info.freezeAuthority}
+ }
+ if(/^0x[a-f0-9]{40}$/i.test(q)){
+ const height=await rpc('eth_blockNumber')
+ const code=await rpc('eth_getCode',[q,height])
+ if(!code||code==='0x')throw Error('无合约记录')
+ return {height:Number(height),size:(code.length-2)/2}
+ }
+ throw Error('无效地址')
+ }
+ if(path==='pump'){
+ const a=await read('https://frontend-api-v3.pump.fun/coins/currently-live?limit=50&offset=0')
+ return a.filter(x=>sol.test(x.mint)&&!x.hidden&&!x.nsfw&&!x.is_banned&&x.chain_id?.startsWith('solana')).map(x=>({id:x.mint,symbol:x.symbol,name:x.name,chain:'Pump.fun',url:'https://pump.fun/coin/'+x.mint,img:x.image_uri,description:x.description,creator:x.creator,tx:x.create_tx,complete:x.complete,volume:x.volume_24h_usd,cap:x.market_cap_usd,price:x.price_usd,pool:x.pump_swap_pool,time:x.last_trade_timestamp}))
+ }
+ if(path==='block'){
+ const [chain,b]=await Promise.all([rpc('eth_chainId'),rpc('eth_getBlockByNumber',['latest',false])])
+ if(Number(chain)!==196)throw Error('网络不符')
+ return {height:Number(b.number),count:b.transactions.length,time:Number(b.timestamp)*1000}
+ }
+ if(path==='x'||/^0x[a-f0-9]{40}$/i.test(q)){
+ const a=await read(gecko+(path==='x'?'pools':'tokens/'+q+'/pools'))
+ return [...new Map(a.data.map(pool).filter(x=>!q||x.id.toLowerCase()===q.toLowerCase()).reverse().map(x=>[x.id,x])).values()].reverse()
+ }
+ if(path==='cto'){
+ const a=(await read(dex+'community-takeovers/latest/v1')).filter(x=>x.chainId==='solana'&&sol.test(x.tokenAddress)).slice(0,20)
+ if(!a.length)return []
+ const pairs=await read(dex+'tokens/v1/solana/'+a.map(x=>x.tokenAddress).join(','))
+ return a.map(x=>{let p=pairs.find(y=>y.baseToken.address===x.tokenAddress);return {...(p?pair(p):{id:x.tokenAddress,name:x.description,symbol:x.tokenAddress.slice(0,6),chain:'Solana',url:x.url}),img:x.icon,claim:x.claimDate,description:x.description}})
+ }
+ if(path==='search'&&q&&q.length<=80){
+ const a=sol.test(q)?await read(dex+'tokens/v1/solana/'+q):(await read(dex+'latest/dex/search?q='+encodeURIComponent(q))).pairs
+ const rows=a.filter(x=>x.chainId==='solana'&&(!sol.test(q)||x.baseToken.address===q)).map(pair)
+ return [...new Map(rows.reverse().map(x=>[x.id,x])).values()].reverse()
+ }
+ throw Error('请输入有效地址或名称')
+}
+function setup(server){
+ server.middlewares.use('/api',async(req,res)=>{
+ res.setHeader('Content-Type','application/json')
+ res.setHeader('Cache-Control','no-store')
+ const u=new URL(req.url,'http://localhost')
+ try{res.end(JSON.stringify(await api(u.pathname.slice(1),u.searchParams.get('q')||'')))}
+ catch(e){res.statusCode=502;res.end(JSON.stringify({error:e.message}))}
+ })
+}
+export default {plugins:[{name:'proof-api',configureServer:setup,configurePreviewServer:setup}]}
+

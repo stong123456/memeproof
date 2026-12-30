@@ -1,0 +1,20 @@
+{
+  "name": "memeproof",
+  "version": "1.0.0",
+  "description": "**Meme 项目承诺与信誉验证平台**",
+  "scripts": {
+    "test": "node --test",
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "dependencies": {
+    "lucide-react": "^1.97.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.6"
+  },
+  "private": "true"
+}
