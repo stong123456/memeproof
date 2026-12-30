@@ -1,3 +1,4 @@
+import {syncPosts} from './announcements.js'
 import {DatabaseSync} from 'node:sqlite'
 import {mkdirSync} from 'node:fs'
 import {extract,evaluateClaim} from './claims.js'
@@ -52,7 +53,7 @@ export function tracker(api){
  async function scan(){
  db.prepare('DELETE FROM samples WHERE minute<?').run(Math.floor(Date.now()/60000)-1440)
  const list=[...await api('pump')]
- count=list.length
+ count=list.length;void syncPosts(list)
  for(const p of list)record(p)
  const older=status.all().filter(r=>!list.some(p=>p.id===r.id)&&Date.now()-r.latest>300000)
  if(older.length){

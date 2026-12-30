@@ -1,3 +1,5 @@
+import {readFileSync,readdirSync} from 'node:fs'
+import {report} from './report.js'
 import {tracker} from './collector.js'
 const cache=new Map()
 async function read(url,body,retry=true){
@@ -27,6 +29,15 @@ function pair(x){
 }
 async function api(path,q){
  if(path==='claims'){if(q&&!sol.test(q))throw Error('无效地址');return monitor.get(q)}
+ if(path==='archive'){
+ if(q&&/^0x[0-9a-f]{64}$/.test(q))return JSON.parse(readFileSync('.local/receipts/'+q+'.json','utf8'))
+ return readdirSync('.local/receipts').filter(x=>/^0x[0-9a-f]{64}\.json$/.test(x)).map(f=>{
+ const r=JSON.parse(readFileSync('.local/receipts/'+f,'utf8'))
+ const p=JSON.parse(r.payload)
+ return {id:p.mint,digest:r.digest,checked:p.checked,lock:p.wallet.locks?.items.some(x=>x.transaction),burn:p.wallet.txs.some(x=>x.burns.length)}
+ }).filter(x=>x.lock||x.burn).sort((a,b)=>b.checked-a.checked).slice(0,12)
+ }
+ if(path==='report')return report(q,api,rpc,monitor)
  if(path==='proof'){
  if(sol.test(q)){
  const r=await read('https://api.mainnet-beta.solana.com',{jsonrpc:'2.0',id:1,method:'getAccountInfo',params:[q,{encoding:'jsonParsed'}]})
@@ -44,7 +55,7 @@ async function api(path,q){
  }
  if(path==='pump'){
  const a=await read('https://frontend-api-v3.pump.fun/coins/currently-live?limit=50&offset=0')
- return a.filter(x=>sol.test(x.mint)&&!x.hidden&&!x.nsfw&&!x.is_banned&&x.chain_id?.startsWith('solana')).map(x=>({id:x.mint,live:x.is_currently_live,symbol:x.symbol,name:x.name,chain:'Pump.fun',url:'https://pump.fun/coin/'+x.mint,img:x.image_uri,description:x.description,creator:x.creator,tx:x.create_tx,complete:x.complete,volume:x.volume_24h_usd,cap:x.market_cap_usd,price:x.price_usd,pool:x.pump_swap_pool,time:x.last_trade_timestamp}))
+ return a.filter(x=>sol.test(x.mint)&&!x.hidden&&!x.nsfw&&!x.is_banned&&x.chain_id?.startsWith('solana')).map(x=>({id:x.mint,twitter:x.twitter,live:x.is_currently_live,symbol:x.symbol,name:x.name,chain:'Pump.fun',url:'https://pump.fun/coin/'+x.mint,img:x.image_uri,description:x.description,creator:x.creator,tx:x.create_tx,complete:x.complete,volume:x.volume_24h_usd,cap:x.market_cap_usd,price:x.price_usd,pool:x.pump_swap_pool,time:x.last_trade_timestamp}))
  }
  if(path==='block'){
  const [chain,b]=await Promise.all([rpc('eth_chainId'),rpc('eth_getBlockByNumber',['latest',false])])

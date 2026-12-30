@@ -1,3 +1,4 @@
+import Evidence from './Evidence.jsx'
 import React,{useState as state,useEffect as effect} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Star,Search,ArrowRight,Copy,ExternalLink,RefreshCw,X,Check,Blocks,ChevronRight,Share2,BookmarkPlus} from 'lucide-react'
@@ -43,7 +44,7 @@ function App(){
  const all=[...pump,...x,...cto]
  async function refresh(){
  spin(true)
- await Promise.all(['pump','x','cto','block','claims'].map(async k=>{try{const v=await get(k);set(a=>({...a,[k]:v}));err(a=>({...a,[k]:null}))}catch{err(a=>({...a,[k]:true}))}}))
+ await Promise.all(['pump','x','cto','block','claims','archive'].map(async k=>{try{const v=await get(k);set(a=>({...a,[k]:v}));err(a=>({...a,[k]:null}))}catch{err(a=>({...a,[k]:true}))}}))
  spin(false)
  }
  effect(()=>{refresh();const i=setInterval(refresh,60000);const esc=e=>{if(e.key==='Escape')open(null)};window.addEventListener('keydown',esc);return()=>{clearInterval(i);window.removeEventListener('keydown',esc)}},[])
@@ -74,6 +75,7 @@ function App(){
  const watched=saved.map(s=>all.find(a=>a.id===s.id)||{...s,cap:null,volume:null})
  const list=page==='我的关注'?watched:page==='搜索结果'?results:page==='CTO Watch'?cto:filter==='X Layer'?x:filter==='Pump.fun'?pump:[...pump.slice(0,3),...x,...pump.slice(3)]
  const feed=db.claims?.feed||[]
+ const linked=pump.filter(a=>a.twitter?.includes('/status/'))
  const challenges=pump.filter(a=>a.complete===false)
  return <>
  <header><button className="brand" onClick={()=>nav('首页')}><img src="/logo.svg"/>MemeProof</button><nav>{['首页','发现','MemeLeague','CTO Watch'].map(n=><button key={n} className={page===n?'active':''} onClick={()=>nav(n)}>{n}</button>)}</nav>
@@ -82,6 +84,8 @@ function App(){
  <form onSubmit={search}><Search/><input required maxLength="180" value={q} onChange={e=>type(e.target.value)} placeholder="代币名称、地址或 Pump.fun 链接"/><button className="black">查询 <ArrowRight size={19}/></button></form>
  <div className="hot">在播 {pump.slice(0,3).map(a=><button key={a.id} onClick={()=>open(a)}>${a.symbol}</button>)}</div></div></section>}
  {home&&<div className="watch">
+ {linked.length>0&&<div className="xlist"><b>X 原帖关联</b>{linked.slice(0,5).map(a=><button key={a.id} onClick={()=>open(a)}>{a.symbol} ↗</button>)}</div>}
+ {db.archive?.length>0&&<details className="archive"><summary>本机核验历史 · 锁仓与销毁</summary>{db.archive.map(a=><button className="feed" key={a.digest} onClick={()=>open({id:a.id,symbol:short(a.id),chain:'历史快照',archive:a.digest})}>{a.burn?'销毁':'锁仓'} · {short(a.id)} · {time(a.checked)}</button>)}</details>}
  <div className="row"><h2>承诺追踪</h2><small>本轮在播 {db.claims?.count??'…'} 个项目</small></div>
  <p>Pump.fun 简介候选 · 含历史项目 · {db.claims?.error?'采集失败，显示历史记录':time(db.claims?.checked)} · 点击查看证据</p>
  {feed.length===0&&<p>{db.claims?'暂未发现匹配的公开声明':'正在读取公开声明…'}</p>}
@@ -90,7 +94,7 @@ function App(){
  {feed.length>5&&<details><summary>全部 {feed.length} 个项目</summary>{feed.slice(5).map(a=><button className="feed" key={a.id} onClick={()=>open(a)}>{a.symbol} · {a.claims[0].kind} · {a.claims[0].status}</button>)}</details>}
  </div>}
  <div className="row title"><h2>{home?'活跃项目':page}</h2><button aria-label="刷新数据" onClick={refresh} disabled={busy}><RefreshCw size={17} className={busy?'spin':''}/></button>{home&&<button className="right" onClick={()=>nav('发现')}>查看全部 <ArrowRight size={18}/></button>}</div>
- {Object.entries(errors).filter(([,v])=>v).map(([k])=><p key={k}>{({claims:'承诺采集',x:'GeckoTerminal',block:'X Layer RPC',pump:'Pump.fun',cto:'DEX Screener'})[k]} 暂不可用，已有内容可能过期。</p>)}
+ {Object.entries(errors).filter(([,v])=>v).map(([k])=><p key={k}>{({archive:'核验历史',claims:'承诺采集',x:'GeckoTerminal',block:'X Layer RPC',pump:'Pump.fun',cto:'DEX Screener'})[k]} 暂不可用，已有内容可能过期。</p>)}
  {page==='发现'&&<nav>{['全部','Pump.fun','X Layer'].map(f=><button key={f} className={filter===f?'active':''} onClick={()=>choose(f)}>{f}</button>)}</nav>}
  {page==='CTO Watch'&&<p>DEX Screener 收录的 Solana 社区接管申领。申领本身不能证明链上权限已经移交。</p>}
  {page==='MemeLeague'?<><p>判断下列项目能否完成 Pump.fun 联合曲线。选择仅保存在本机，暂不计分。</p>{challenges.length===0&&<p>当前来源中暂无可参与项目。</p>}{challenges.map(a=><article className="row game" key={a.id}><button onClick={()=>open(a)}><Avatar p={a}/>{a.symbol}</button>{votes[a.id]||['能完成','不能完成'].map(v=><button className="active" key={v} onClick={()=>vote({...votes,[a.id]:v})}>{v}</button>)}</article>)}</>:grid(home?pump.slice(0,3):list)}
@@ -100,16 +104,16 @@ function App(){
  {cto.slice(0,4).map(a=><button key={a.id} className="feed" onClick={()=>open(a)}><Avatar p={a}/><b>{a.symbol}</b><small>{time(a.claim)}</small><ChevronRight/></button>)}</>}
  <footer>memeproof.fun　·　每分钟尝试刷新　·　市场数据不代表承诺已兑现</footer>
  {p&&<div className="shade" onMouseDown={e=>e.target===e.currentTarget&&open(null)}><article role="dialog" aria-modal="true"><div className="row"><Avatar key={p.id} p={p}/><h2>{p.symbol}</h2>{star(p)}<button onClick={()=>open(null)}><X/></button></div>
- <p>{p.name} · {p.chain}{p.dex?' / '+p.dex:''}</p><button className="wrap" onClick={()=>copy(p.id)}>{p.id}<Copy size={16}/></button>
+ {p.archive?<Evidence key={p.archive} id={p.id} archive={p.archive}/>:<><p>{p.name} · {p.chain}{p.dex?' / '+p.dex:''}</p><button className="wrap" onClick={()=>copy(p.id)}>{p.id}<Copy size={16}/></button>
  <div className="numbers"><div>市值<b>{usd(p.cap)}</b></div><div>24h 交易量<b>{usd(p.volume)}</b></div></div>
  {p.claim&&<p>社区申领时间 {time(p.claim)} · 权限移交待核实</p>}
  {p.description&&<><b>来源简介 · 未核实</b><p>{p.description}</p></>}
  {p.complete!=null&&<p>联合曲线 {p.complete?'已完成':'尚未完成'} · 最近交易 {time(p.time)}</p>}
  {p.creator&&<p>创建者　{p.creator}</p>}
  <div className="links">{safe(p.url)&&<a target="_blank" rel="noreferrer" href={p.url}>查看来源 <ExternalLink size={15}/></a>}{p.tx&&<a target="_blank" rel="noreferrer" href={'https://solscan.io/tx/'+p.tx}>创建交易 ↗</a>}<button onClick={()=>copy(p.symbol+' · '+p.id+' '+p.url)}><Share2 size={16}/>复制分享</button></div>
- <h3>承诺追踪</h3>{p.id.startsWith('0x')?<p>X Layer 项目尚无自动声明来源。</p>:<Claims key={p.id} id={p.id} tick={db.claims?.checked}/>}<Proof key={p.id} id={p.id}/><h3>个人记录</h3>
+ {!p.id.startsWith('0x')&&<Evidence key={'ev'+p.id} id={p.id}/>}<h3>承诺追踪</h3>{p.id.startsWith('0x')?<p>X Layer 项目尚无自动声明来源。</p>:<Claims key={p.id} id={p.id} tick={db.claims?.checked}/>}<Proof key={p.id} id={p.id}/><h3>个人记录</h3>
  {notes.filter(n=>n.id===p.id).map(n=><div className="note" key={n.at}><b>{n.text}</b><p>截止 {n.date} · 个人记录，待核实</p><a href={n.url} target="_blank" rel="noreferrer">原文 ↗</a>　<button onClick={()=>write(notes.filter(x=>x.at!==n.at))}>移除</button></div>)}
- <form className="note" onSubmit={e=>{e.preventDefault();const n=Object.fromEntries(new FormData(e.target));if(!safe(n.url)||!n.text.trim())return say('请填写承诺和 HTTPS 来源');write([{...n,id:p.id,at:Date.now()},...notes]);e.target.reset();say('已存到本机')}}><input name="text" required placeholder="承诺原文" maxLength="300"/><input type="url" required name="url" placeholder="https:// 声明来源"/><input type="date" required name="date" aria-label="截止日期"/><button className="black"><BookmarkPlus size={17}/>记录承诺</button></form>
+ <form className="note" onSubmit={e=>{e.preventDefault();const n=Object.fromEntries(new FormData(e.target));if(!safe(n.url)||!n.text.trim())return say('请填写承诺和 HTTPS 来源');write([{...n,id:p.id,at:Date.now()},...notes]);e.target.reset();say('已存到本机')}}><input name="text" required placeholder="承诺原文" maxLength="300"/><input type="url" required name="url" placeholder="https:// 声明来源"/><input type="date" required name="date" aria-label="截止日期"/><button className="black"><BookmarkPlus size={17}/>记录承诺</button></form></>}
  </article></div>}
  {msg&&<aside>{msg}</aside>}</>}
 createRoot(document.querySelector('#root')).render(<App/>)
