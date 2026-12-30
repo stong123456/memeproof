@@ -1,7 +1,24 @@
+import { sha256 } from 'ethers'
 import * as pq from 'xlayer-pqc/ml-dsa'
 import { domain, hashText, inspectReceipt, checkMainnet } from './receipt.js'
 
-const keys = pq.generate()
+function signer() {
+  const value = process.env.MEMEPROOF_SIGNING_SEED_HEX
+  if (value === undefined) return pq.generate()
+  if (!/^[a-f0-9]{64}$/i.test(value)) throw Error('签名密钥配置不正确')
+  const seed = Buffer.from(value, 'hex')
+  try {
+    return pq.keygenFromSeed(seed)
+  } finally {
+    seed.fill(0)
+  }
+}
+const keys = signer()
+export const signerInfo = Object.freeze({
+  algorithm: 'ML-DSA-65',
+  fingerprint: sha256(keys.publicKey),
+  ephemeral: process.env.MEMEPROOF_SIGNING_SEED_HEX === undefined,
+})
 
 export function verifyReceipt(receipt) {
   try {

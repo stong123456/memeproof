@@ -33,6 +33,7 @@ function Result({ file, receipt, snapshot, fingerprint }) {
     if (error || result) outcome.current?.scrollIntoView({ block: 'nearest' })
   }, [result, error])
   const [expanded, expand] = useState(false)
+  const trusted = import.meta.env.VITE_MEMEPROOF_TRUSTED_FINGERPRINT
   const mint = typeof snapshot.mint === 'string' && sol.test(snapshot.mint) && snapshot.mint
   const claims = Array.isArray(snapshot.claims) ? snapshot.claims.slice(0, 15) : []
   async function recheck(e) {
@@ -71,6 +72,13 @@ function Result({ file, receipt, snapshot, fingerprint }) {
           下载凭证
         </button>
       </div>
+      <p>
+        {!trusted
+          ? '未预设签名公钥，请通过独立渠道核对指纹。'
+          : trusted.toLowerCase() === fingerprint
+            ? '公钥符合本站预设指纹。'
+            : '公钥与本站预设指纹不一致，签名者未确认。'}
+      </p>
       <h3>签名覆盖的内容</h3>
       {mint && (
         <a href={'https://pump.fun/coin/' + mint} target="_blank" rel="noreferrer">

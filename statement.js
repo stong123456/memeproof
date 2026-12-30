@@ -36,3 +36,26 @@ export function reportSource(project, data) {
     sourceStatus: '未取得同一版本的声明判定',
   }
 }
+
+export function correlate(social, wallet) {
+  for (const post of social.posts)
+    for (const c of post.claims) {
+      c.result = '待核实'
+      if (!post.mentionsMint) {
+        c.reason = '原帖未包含本币完整地址，不自动归因。'
+        continue
+      }
+      if (c.kind === '锁仓' && /\blp\b|liquidity|流动性|锁池/i.test(c.quote)) {
+        c.reason = '仅覆盖代币锁仓，不能以此确认 LP 或流动性锁定。'
+        continue
+      }
+      if (c.kind === '锁仓' && wallet.locks?.items.some((x) => x.fromCreator && x.confirmed)) {
+        c.result = '部分佐证'
+        c.reason = '找到创建者代币锁仓。比例基准、约定时区和 LP 锁定仍需单独核实。'
+      }
+      if (c.kind === '销毁' && wallet.txs.some((x) => x.burns.some((b) => b.attributed))) {
+        c.result = '部分佐证'
+        c.reason = '检测到创建者执行的销毁，仍需比对承诺数量与时间。'
+      }
+    }
+}

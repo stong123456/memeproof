@@ -1,3 +1,4 @@
+import { loadText } from './storage.js'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   ArrowUpRight,
@@ -27,7 +28,7 @@ const answer = (choice) => (choice ? '能完成' : '不能完成')
 
 function identity() {
   let key = localStorage.getItem('mp:player')
-  if (!key) {
+  if (!key || !/^[a-f0-9]{64}$/.test(key)) {
     key = Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) => n.toString(16).padStart(2, '0')).join(
       '',
     )
@@ -42,6 +43,7 @@ async function request(path = '', body) {
     headers,
     method: body ? 'POST' : 'GET',
     body: JSON.stringify(body),
+    redirect: 'error',
     signal: AbortSignal.timeout(30000),
   })
   const data = await response.json()
@@ -350,7 +352,7 @@ export default function League({ pump, open, verify, Avatar, legacy, refreshing 
                 open={open}
                 busy={busy}
                 inspect={inspect}
-                reason={localStorage.getItem('mp:reason:' + row.digest)}
+                reason={loadText('mp:reason:' + row.digest)}
               />
             ))}
           </div>

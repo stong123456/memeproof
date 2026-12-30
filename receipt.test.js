@@ -12,8 +12,9 @@ const txid = '0x' + 'a'.repeat(64)
 const addr = '0x' + 'b'.repeat(40)
 const success = '0x' + '0'.repeat(63) + '1'
 const capsule = deployment(proof, example.request)
-const transaction = { input: capsule.data, to: null, hash: txid, value: '0x0' }
-const receipt = { transactionHash: txid, status: '0x1', contractAddress: addr, blockNumber: '0x2' }
+const blockHash = '0x' + 'c'.repeat(64)
+const transaction = { blockHash, blockNumber: '0x2', input: capsule.data, to: null, hash: txid, value: '0x0' }
+const receipt = { blockHash, transactionHash: txid, status: '0x1', contractAddress: addr, blockNumber: '0x2' }
 function mock(overrides = {}) {
   const calls = []
   const results = {
@@ -22,6 +23,7 @@ function mock(overrides = {}) {
     eth_call: success,
     eth_getTransactionReceipt: receipt,
     eth_getCode: capsule.record,
+    eth_getBlockByNumber: { hash: blockHash, number: '0x2' },
     eth_getTransactionByHash: transaction,
     ...overrides,
   }
@@ -84,6 +86,7 @@ test('independent deployment match checks exact input, code and receipt without 
     { eth_getTransactionReceipt: { ...receipt, status: '0x0' } },
     { eth_getTransactionReceipt: { ...receipt, transactionHash: example.digest } },
     { eth_getCode: '0x00' },
+    { eth_getBlockByNumber: { hash: txid, number: '0x2' } },
     { eth_getTransactionByHash: { ...transaction, input: '0x' } },
     { eth_getTransactionByHash: { ...transaction, value: '0x1' } },
   ])

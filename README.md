@@ -1,8 +1,12 @@
-# MemeProof · 产品说明 v0.4
+# MemeProof · 产品说明 v0.5
 
 **Meme 项目承诺与信誉验证平台**
 
 贴一个代币地址，看看谁承诺过什么、哪些已经做到、下一件事什么时候能验证。
+
+## 安全与验证
+
+请先阅读 [安全与上线检查](SECURITY.md)，了解主网只读验签、永久存证、密钥配置和数据保留范围。Node 24.14+（24.x）运行 `npm ci --ignore-scripts`，再执行 `npm run check` 和 `npm run audit:deps`。默认临时签名密钥适合演示。
 
 ## 可运行版本
 
@@ -57,18 +61,18 @@
 
 ## memeproof.fun 本地验收
 
-使用 Node 24，运行 npm ci 和 npm run dev -- --host 127.0.0.1 --port 8795。页面依赖本地接口，单独托管 dist 不会启动采集。服务启动后每分钟扫描 Pump.fun 在播列表前 50 条，过滤后数量会变化。对超过 5 分钟未更新的已收录项目每轮轮询一个。Solana 地址详情可触发额外读取。原文版本和近 24 小时在播采样位于 .local/promises.sqlite，不随 Git 上传。服务停止时采集暂停。
+运行 `npm run dev:local`，服务仅监听本机 8795 端口。如需本地钱包监控和完整报告归档，在未提交的 `.env.local` 设置 `MEMEPROOF_LOCAL_MONITOR=1` 并重启。页面依赖本地接口，单独托管 dist 不会启动采集。服务启动后每分钟扫描 Pump.fun 在播列表前 50 条，过滤后数量会变化。对超过 5 分钟未更新的已收录项目每轮轮询一个。Solana 地址详情可触发额外读取。原文版本和近 24 小时在播采样位于 .local/promises.sqlite，不随 Git 上传。服务停止时采集暂停。
 
 识别规则见 claims.js。项目简介不等于团队签名。权限仅核对当前 Solana Mint 字段，持续直播只记录分钟点。暂不自动裁定资金类承诺，截止时间仅解析明确的 UTC 格式。首页含历史候选，最近读取时间见详情。X 原帖覆盖范围见下文。未连接 Telegram 或域名 DNS。
 ## X、Solana 与后量子验收
 
 X 原帖通过 Pump.fun 明确链接的 status ID 和 FxTwitter 读取，检查作者和 ID，另核对正文是否含 Mint。账号时间线需要在服务环境单独提供可用的 TWITTER_TOKEN（6551）。不采集私信。原帖缓存 15 分钟。创建钱包取自 Pump.fun creator 字段，不代表全部团队地址。
 
-详情打开时读取 Solana finalized 余额和有限样本，前台每 90 秒重查。可输入交易签名核查指定交易。Streamflow 使用 SDK 13.5 的标准 1104 字节账户，核对托管金库、撤销条件、首次释放时间和创建者。只确认当前未释放的整笔代币锁，未覆盖 LP 或其他协议。SPL Burn/BurnChecked 核对程序、Mint、签名和来源账户。未检出不代表不存在。
+详情打开时读取 Solana finalized 余额和有限样本，前台每 90 秒重查。可输入交易签名核查指定交易。Streamflow 仅按 SDK 13.5 的标准 1104 字节布局只读解析账户，核对托管金库、撤销条件、首次释放时间和创建者。只确认当前未释放的整笔代币锁，未覆盖 LP 或其他协议。SPL Burn/BurnChecked 核对程序、Mint、签名和来源账户。未检出不代表不存在。
 
-vendor 中的 xlayer-pqc 来自 https://github.com/okx/xlayer-sdk/tree/31161954c8c279276aecb7c260dc286ca70750cb/pqc/js ，由 npm pack 生成。服务启动时生成临时 ML-DSA-65 密钥，重启轮换。签署 payload 的 SHA-256 摘要，在 X Layer 196 指定区块调用预编译。用 node verify.mjs 凭证路径 重新验证内容和签名。下载的凭证可自行复验，但无固定发布者身份、可信时间戳或链上持久性，外层 RPC 返回字段不在签名范围。服务端 .local 含公共数据查询历史，不要作为静态目录公开。
+vendor 中的 xlayer-pqc 来自 https://github.com/okx/xlayer-sdk/tree/31161954c8c279276aecb7c260dc286ca70750cb/pqc/js ，由 npm pack 生成。未配置签名种子时，服务启动会生成临时 ML-DSA-65 密钥，重启轮换。签署 payload 的 SHA-256 摘要，在 X Layer 196 指定区块调用预编译。用 node verify.mjs 凭证路径 重新验证内容和签名。下载的凭证可自行复验，但无固定发布者身份、可信时间戳或链上持久性，外层 RPC 返回字段不在签名范围。服务端 .local 含公共数据查询历史，不要作为静态目录公开。
 ## 永久摘要与后台任务
 
-网站和 npm run monitor 在两个独立进程运行。每个项目按 Pump.fun 创建者查询 Solana finalized 成功交易，每页 250 条，持久化新交易游标、历史游标及重试队列。自动注册在播列表里前四个带 X 原帖的项目和打开过核验报告的项目。关浏览器不影响进程，重启电脑后须重新启动服务。最新 50 条按页浏览，历史末页仅代表当前 RPC 可读范围。网页服务每 15 分钟额外拉取 DEX Screener 最新资料公开链接，FxTwitter 与 vxTwitter 仅按链接读取。默认禁用付费时间线。
+启用本地监控后，网站和 npm run monitor 在两个独立进程运行。每个项目按 Pump.fun 创建者查询 Solana finalized 成功交易，每页 250 条，持久化新交易游标、历史游标及重试队列。自动注册在播列表里前四个带 X 原帖的项目和打开过核验报告的项目。关浏览器不影响进程，重启电脑后须重新启动服务。最新 50 条按页浏览，历史末页仅代表当前 RPC 可读范围。网页服务每 15 分钟额外拉取 DEX Screener 最新资料公开链接，FxTwitter 与 vxTwitter 仅按链接读取。默认禁用付费时间线。
 
 node compile.mjs 构建 MemeProof.sol。每个凭证由钱包单独确认创建合约，构造时验证链号和 ML-DSA-65 签名，运行时代码为 STOP、MemeProof:v1、摘要和签名公钥哈希。永久公开交易输入包含公钥、签名、摘要，需自行保存 JSON 原件。本地仅在核对交易回执、输入、合约代码后标记上链。未审计，模拟与实际广播分开。

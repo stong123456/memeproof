@@ -34,11 +34,11 @@ function setup() {
       rpc,
       now: () => state.now,
     })
-  return { state, restart, league: restart(), rpc }
+  return { state, restart, league: restart(), rpc, db }
 }
 
-test('derive the corresponding Pump.fun PDA and require a recognized account', () => {
-  assert.equal(curveAddress(mint), address)
+test('derive the corresponding Pump.fun PDA and require a recognized account', async () => {
+  assert.equal(await curveAddress(mint), address)
   assert.equal(readCurve(curve(0)), false)
   assert.equal(readCurve(curve(1)), true)
   for (const data of [
@@ -136,4 +136,16 @@ test('passport uses only settled samples in submission order', () => {
   }))
   assert.deepEqual(passport(rows), { scored: 4, hits: 3, streak: 2, accuracy: '75%', pending: 1 })
   assert.equal(passport([]).accuracy, '—')
+})
+
+test('inconsistent stored judgment cannot produce a signed result', async () => {
+  const { league, state, db } = setup()
+  await league.submit('a', mint, true)
+  const pick = league.receipt('a', mint, 'pick')
+  pick.payload = pick.payload.replace('"choice":true', '"choice":false')
+  db.prepare('UPDATE picks SET pick=?').run(JSON.stringify(pick))
+  Object.assign(state, { complete: true, time: epoch + 60000, now: epoch + 63000, slot: 15 })
+  await league.tick()
+  assert.throws(() => league.receipt('a', mint, 'pick'))
+  assert.throws(() => league.receipt('a', mint, 'result'))
 })

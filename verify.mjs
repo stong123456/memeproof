@@ -1,20 +1,10 @@
+import { rpcCall } from './network.js'
 import { deployment, simulateDeployment } from './capsule.js'
 import { readFileSync, statSync } from 'node:fs'
-import { inspectReceipt, maxBytes, proofFields } from './receipt.js'
+import { inspectReceipt, checkFingerprint, maxBytes, proofFields } from './receipt.js'
 import { recheck } from './recheck.js'
 
-async function rpc(method, params = []) {
-  const response = await fetch('https://rpc.xlayer.tech', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-    signal: AbortSignal.timeout(12000),
-  })
-  if (!response.ok) throw Error('节点不可用')
-  const { result, error } = await response.json()
-  if (error) throw Error(error.message)
-  return result
-}
+const rpc = (method, params) => rpcCall('https://rpc.xlayer.tech', method, params)
 
 try {
   const [, , file, option] = process.argv
@@ -22,6 +12,8 @@ try {
   if (statSync(file).size > maxBytes) throw Error('凭证超过 2 MiB')
   const receipt = JSON.parse(readFileSync(file, 'utf8'))
   const { fingerprint, request } = inspectReceipt(receipt)
+  const pinned = checkFingerprint(fingerprint, process.env.MEMEPROOF_TRUSTED_FINGERPRINT)
+  console.log(pinned ? '签名公钥符合预设指纹' : '未固定签名公钥，签名者身份未确认')
   console.log('本地验签通过，内容摘要', receipt.digest, '\n签名公钥 SHA-256', fingerprint)
   if (option !== '--offline') {
     const proof = proofFields(receipt)

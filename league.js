@@ -1,33 +1,28 @@
-import { PublicKey } from '@solana/web3.js'
+import { outcome, windowMs } from './settlement.js'
+import { inspectReceipt } from './receipt.js'
+export { outcome, windowMs }
+import { accountBytes, derive, validAddress } from './solana.js'
 import { createHash } from 'node:crypto'
 import { signSnapshot } from './seal.js'
 
 // https://github.com/pump-fun/pump-public-docs/blob/main/idl/pump.json
-const program = new PublicKey('6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P')
+const program = '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P'
 const discriminator = Buffer.from([23, 183, 248, 55, 96, 216, 172, 96])
-export const windowMs = 60 * 60 * 1000
 
 export function curveAddress(mint) {
-  const seeds = [Buffer.from('bonding-curve'), new PublicKey(mint).toBuffer()]
-  return PublicKey.findProgramAddressSync(seeds, program)[0].toBase58()
+  return derive(program, 'bonding-curve', mint)
 }
 
 export function readCurve(account) {
-  if (
-    account?.owner !== program.toBase58() ||
-    account.executable ||
-    account.data?.[1] !== 'base64' ||
-    typeof account.data[0] !== 'string'
-  )
-    return null
-  const bytes = Buffer.from(account.data[0], 'base64')
+  const bytes = accountBytes(account, program)
+  if (!bytes) return null
   // 8-byte discriminator followed by five u64 reserve/supply fields.
-  if (!bytes.subarray(0, 8).equals(discriminator) || bytes.length < 49 || bytes[48] > 1) return null
+  if (!bytes.subarray(0, 8).equals(discriminator) || bytes.length < 81 || bytes[48] > 1) return null
   return bytes[48] === 1
 }
 
 export async function sampleCurves(mints, rpc) {
-  const addresses = mints.map(curveAddress)
+  const addresses = await Promise.all(mints.map(curveAddress))
   const { value, context } = await rpc('getMultipleAccounts', [
     addresses,
     { encoding: 'base64', commitment: 'finalized' },
@@ -49,22 +44,6 @@ export async function sampleCurves(mints, rpc) {
   )
 }
 
-// The completion flag is monotonic. A late positive alone cannot date the transition.
-export function outcome(pick, sample) {
-  if (
-    sample?.address !== pick.start.address ||
-    typeof sample.complete !== 'boolean' ||
-    !Number.isSafeInteger(sample.slot) ||
-    sample.slot <= pick.start.slot ||
-    !Number.isSafeInteger(sample.time) ||
-    sample.time < pick.checked
-  )
-    return null
-  if (sample.complete && sample.time > pick.deadline) return 'unknown'
-  if (!sample.complete && sample.time < pick.deadline) return null
-  return pick.choice === sample.complete ? 'hit' : 'miss'
-}
-
 export function createLeague(db, { projects, rpc, now = Date.now }) {
   db.exec(`PRAGMA busy_timeout=5000;
     CREATE TABLE IF NOT EXISTS picks(
@@ -72,6 +51,7 @@ export function createLeague(db, { projects, rpc, now = Date.now }) {
       pick TEXT NOT NULL, result TEXT, lastCheck INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY(player,mint)
     );
+    CREATE INDEX IF NOT EXISTS player_picks ON picks(player,created DESC);
     CREATE INDEX IF NOT EXISTS active_picks ON picks(lastCheck) WHERE result IS NULL;`)
   const pending = db.prepare(
     'SELECT player,mint,pick FROM picks WHERE result IS NULL ORDER BY lastCheck LIMIT 500',
@@ -80,12 +60,13 @@ export function createLeague(db, { projects, rpc, now = Date.now }) {
   const finish = db.prepare('UPDATE picks SET result=? WHERE player=? AND mint=? AND result IS NULL')
   const insert = db.prepare('INSERT OR IGNORE INTO picks(player,mint,created,pick) VALUES(?,?,?,?)')
   const existing = db.prepare('SELECT 1 FROM picks WHERE player=? AND mint=?')
-  const history = db.prepare('SELECT pick,result FROM picks WHERE player=? ORDER BY created DESC')
+  const history = db.prepare(`SELECT json_extract(pick,'$.payload') AS payload,
+    json_extract(pick,'$.digest') AS digest, json_extract(result,'$.payload') AS result
+    FROM picks WHERE player=? ORDER BY created DESC,rowid DESC`)
   const findReceipts = db.prepare('SELECT pick,result FROM picks WHERE player=? AND mint=?')
   function list(player) {
     return history.all(player).map((row) => {
-      const { payload, digest } = JSON.parse(row.pick)
-      const result = row.result && JSON.parse(row.result)
+      const { payload, digest, result } = row
       const { symbol, mint, checked, deadline, choice, start } = JSON.parse(payload)
       return {
         symbol,
@@ -95,22 +76,25 @@ export function createLeague(db, { projects, rpc, now = Date.now }) {
         choice,
         start,
         digest,
-        result: result ? JSON.parse(result.payload) : null,
+        result: result ? JSON.parse(result) : null,
       }
     })
   }
   function receipt(player, mint, kind) {
     const row = findReceipts.get(player, mint)
     if (!row || !['pick', 'result'].includes(kind) || !row[kind]) throw Error('暂未找到这份凭证')
-    return JSON.parse(row[kind])
+    const r = JSON.parse(row[kind])
+    const { snapshot } = inspectReceipt(r)
+    if (
+      snapshot.mint !== mint ||
+      snapshot.kind !== 'league-' + kind ||
+      (kind === 'result' && snapshot.prediction !== JSON.parse(row.pick).digest)
+    )
+      throw Error('记录不一致')
+    return r
   }
   async function submit(player, mint, choice) {
-    if (
-      typeof choice !== 'boolean' ||
-      typeof mint !== 'string' ||
-      !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint)
-    )
-      throw Error('请选择一个有效的挑战')
+    if (typeof choice !== 'boolean' || !validAddress(mint)) throw Error('请选择一个有效的挑战')
     if (existing.get(player, mint)) throw Error('本机已提交该项目的判断')
     const p = (await projects()).find((item) => item.id === mint && item.complete === false)
     if (!p) throw Error('该挑战已关闭，请刷新列表')
@@ -144,10 +128,23 @@ export function createLeague(db, { projects, rpc, now = Date.now }) {
       const checked = now()
       touch.run(checked, row.player, row.mint)
       if (sample.time > checked) continue
-      const { digest, payload } = JSON.parse(row.pick)
-      const pick = JSON.parse(payload)
+      let saved, pick
+      try {
+        saved = JSON.parse(row.pick)
+        pick = JSON.parse(saved.payload)
+      } catch {
+        continue
+      }
+      if (pick?.mint !== row.mint || !pick.start || pick.kind !== 'league-pick') continue
+      const digest = saved.digest
       const status = outcome(pick, sample)
       if (status) {
+        try {
+          inspectReceipt(saved)
+        } catch {
+          console.warn('跳过无法通过签名核对的历史判断')
+          continue
+        }
         const result = signSnapshot({
           ...pick,
           kind: 'league-result',
@@ -199,6 +196,14 @@ export async function handleLeague(req, res, league, url) {
       chunks.push(chunk)
     }
     const body = JSON.parse(Buffer.concat(chunks).toString())
+    if (
+      !body ||
+      typeof body !== 'object' ||
+      Object.keys(body).length !== 2 ||
+      !Object.hasOwn(body, 'choice') ||
+      !Object.hasOwn(body, 'mint')
+    )
+      return fail(400, '仅接受项目地址和判断')
     res.end(JSON.stringify(await league.submit(player, body.mint, body.choice)))
   } catch (err) {
     const message = err instanceof SyntaxError ? '请求格式错误' : err.message

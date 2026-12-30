@@ -1,4 +1,4 @@
-import { AbiCoder, concat, toUtf8Bytes, keccak256 } from 'ethers'
+import { formatEther, AbiCoder, concat, toUtf8Bytes, keccak256 } from 'ethers'
 import capsule from './capsule.json' with { type: 'json' }
 
 export function deployment({ digest, publicKey }, request) {
@@ -17,19 +17,26 @@ export async function matchDeployment(txid, { data, record }, rpc) {
     receipt?.status !== '0x1' ||
     !/^0x[0-9a-f]{40}$/i.test(addr) ||
     receipt.transactionHash?.toLowerCase() !== txid.toLowerCase() ||
-    !/^0x[0-9a-f]+$/i.test(receipt.blockNumber)
+    !/^0x[0-9a-f]{64}$/i.test(receipt.blockHash) ||
+    !/^0x[0-9a-f]+$/i.test(receipt.blockNumber) ||
+    !Number.isSafeInteger(Number(receipt.blockNumber))
   )
     throw Error('未匹配成功的合约部署')
-  const [code, tx] = await Promise.all([
+  const [code, tx, block] = await Promise.all([
     rpc('eth_getCode', [addr, 'latest']),
     rpc('eth_getTransactionByHash', [txid]),
+    rpc('eth_getBlockByNumber', [receipt.blockNumber, false]),
   ])
   if (
     code !== record ||
     tx?.input !== data ||
     tx.hash?.toLowerCase() !== txid.toLowerCase() ||
     tx.to !== null ||
-    BigInt(tx.value) !== 0n
+    block?.hash !== receipt.blockHash ||
+    block.number !== receipt.blockNumber ||
+    tx.blockNumber !== receipt.blockNumber ||
+    tx.blockHash !== receipt.blockHash ||
+    tx.value !== '0x0'
   )
     throw Error('交易或合约与凭证不匹配')
   return { txid, addr, block: Number(receipt.blockNumber) }
@@ -41,5 +48,11 @@ export async function simulateDeployment({ data, record }, rpc) {
   if (simulated !== record) throw Error('模拟结果不匹配')
   const gas = await rpc('eth_estimateGas', [tx])
   const price = await rpc('eth_gasPrice')
-  return { data, gas: Number(gas), estimate: ((Number(gas) * Number(price)) / 1e18).toFixed(9) }
+  if (
+    ![gas, price].every((x) => typeof x === 'string' && /^0x[a-f0-9]{1,64}$/i.test(x)) ||
+    !Number.isSafeInteger(Number(gas)) ||
+    Number(gas) <= 0
+  )
+    throw Error('无有效费用估算')
+  return { data, gas: Number(gas), estimate: formatEther(BigInt(gas) * BigInt(price)) }
 }

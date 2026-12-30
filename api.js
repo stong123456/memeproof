@@ -1,0 +1,189 @@
+import { pumpCoin, pool, pair, takeover } from './providers.js'
+import { apiHandler } from './http.js'
+import { fetchJson, rpcCall } from './network.js'
+import { validAddress, mintProof } from './solana.js'
+import { inspectReceipt } from './receipt.js'
+import { signerInfo } from './seal.js'
+import { createLeague, handleLeague } from './league.js'
+import { call as solana } from './trace.js'
+import { DatabaseSync } from 'node:sqlite'
+import { statement } from './statement.js'
+import { signSnapshot } from './seal.js'
+import { handleRecheck } from './recheck.js'
+import pools from './pools.json' with { type: 'json' }
+import { discover } from './discovery.js'
+import { stats, activity } from './watchdb.js'
+import { publicPosts } from './announcements.js'
+import { anchor, portableAnchor } from './anchor.js'
+import { readFileSync, readdirSync } from 'node:fs'
+import { report } from './report.js'
+import { tracker } from './collector.js'
+const cache = new Map()
+async function read(url) {
+  const old = cache.get(url)
+  if (old?.until > Date.now()) return old.task
+  if (cache.size >= 64) cache.delete(cache.keys().next().value)
+  const task = fetchJson(url)
+  cache.set(url, { task, until: Date.now() + 20000 })
+  try {
+    return await task
+  } catch (error) {
+    if (cache.get(url)?.task === task) cache.delete(url)
+    throw error
+  }
+}
+const rpc = (method, params) => rpcCall('https://rpc.xlayer.tech', method, params)
+const dex = 'https://api.dexscreener.com/'
+const gecko = 'https://api.geckoterminal.com/api/v2/networks/x-layer/'
+
+async function api(path, q, local = false) {
+  if (path === 'statement' && validAddress(q)) {
+    const data = await monitor.get(q)
+    const snapshot = statement(data)
+    return snapshot ? { ...data, receipt: signSnapshot({ ...snapshot, kind: 'statement' }) } : data
+  }
+  if (path === 'claims') {
+    if (q && !validAddress(q)) throw Error('无效地址')
+    return monitor.get(q)
+  }
+  if (path === 'archive') {
+    if (q && /^0x[0-9a-f]{64}$/.test(q)) {
+      const receipt = JSON.parse(readFileSync('.local/receipts/' + q + '.json', 'utf8'))
+      inspectReceipt(receipt)
+      if (receipt.digest !== q) throw Error('归档摘要不匹配')
+      return receipt
+    }
+    return readdirSync('.local/receipts')
+      .filter((x) => /^0x[0-9a-f]{64}\.json$/.test(x))
+      .map((f) => {
+        const r = JSON.parse(readFileSync('.local/receipts/' + f, 'utf8'))
+        const p = JSON.parse(r.payload)
+        return {
+          id: p.mint,
+          digest: r.digest,
+          checked: p.checked,
+          lock: p.wallet.locks?.items.some((x) => x.transaction),
+          burn: p.wallet.txs.some((x) => x.burns.length),
+        }
+      })
+      .filter((x) => x.lock || x.burn)
+      .sort((a, b) => b.checked - a.checked)
+      .slice(0, 12)
+  }
+  if (path === 'stored' && /^0x[0-9a-f]{64}$/.test(q)) {
+    try {
+      return JSON.parse(readFileSync('.local/anchors/' + q + '.json', 'utf8'))
+    } catch {
+      return {}
+    }
+  }
+  if (path === 'anchor') return anchor(q, rpc)
+  if (path === 'watch') return stats(q)
+  if (path === 'events') {
+    const [id, page] = q.split(':')
+    return activity(id, Math.max(0, Number(page) || 0) * 50)
+  }
+  if (path === 'posts') return publicPosts().filter((p) => p.claims.length)
+  if (path === 'report') return report(q, api, rpc, monitor, local)
+  if (path === 'proof') {
+    if (validAddress(q)) {
+      return mintProof(
+        await solana('getAccountInfo', [q, { encoding: 'jsonParsed', commitment: 'finalized' }]),
+      )
+    }
+    if (/^0x[a-f0-9]{40}$/i.test(q)) {
+      if (Number(await rpc('eth_chainId')) !== 196) throw Error('网络不符')
+      const height = await rpc('eth_blockNumber')
+      const code = await rpc('eth_getCode', [q, height])
+      if (!/^0x(?:[a-fA-F0-9]{2})+$/.test(code)) throw Error('无合约记录')
+      return { height: Number(height), size: (code.length - 2) / 2 }
+    }
+    throw Error('无效地址')
+  }
+  if (path === 'pump') {
+    const a = await read('https://frontend-api-v3.pump.fun/coins/currently-live?limit=50&offset=0')
+    return a.map(pumpCoin).filter(Boolean).slice(0, 50)
+  }
+  if (path === 'block') {
+    const [chain, b] = await Promise.all([rpc('eth_chainId'), rpc('eth_getBlockByNumber', ['latest', false])])
+    if (Number(chain) !== 196) throw Error('网络不符')
+    return { height: Number(b.number), count: b.transactions.length, time: Number(b.timestamp) * 1000 }
+  }
+  if (path === 'x' || (path === 'search' && /^0x[a-f0-9]{40}$/i.test(q))) {
+    let a
+    try {
+      a = await read(gecko + (path === 'x' ? 'pools' : 'tokens/' + q + '/pools'))
+    } catch (e) {
+      const rows = pools.rows.filter((p) => !q || p.id.toLowerCase() === q.toLowerCase())
+      if (!rows.length) throw e
+      return rows.map((p) => ({ ...p, directoryTime: pools.time }))
+    }
+    return [
+      ...new Map(
+        a.data
+          .map(pool)
+          .filter(Boolean)
+          .filter((x) => !q || x.id.toLowerCase() === q.toLowerCase())
+          .reverse()
+          .map((x) => [x.id, x]),
+      ).values(),
+    ].reverse()
+  }
+  if (path === 'cto') {
+    const a = (await read(dex + 'community-takeovers/latest/v1'))
+      .filter(
+        (x) =>
+          x?.chainId === 'solana' && validAddress(x.tokenAddress) && Number.isFinite(Date.parse(x.claimDate)),
+      )
+      .slice(0, 20)
+    if (!a.length) return []
+    const pairs = await read(dex + 'tokens/v1/solana/' + a.map((x) => x.tokenAddress).join(','))
+    const tokens = pairs.map(pair).filter(Boolean)
+    return a.map((x) =>
+      takeover(
+        x,
+        tokens.find((y) => y.id === x.tokenAddress),
+      ),
+    )
+  }
+  if (path === 'search' && q && q.length <= 80) {
+    const a = validAddress(q)
+      ? await read(dex + 'tokens/v1/solana/' + q)
+      : (await read(dex + 'latest/dex/search?q=' + encodeURIComponent(q))).pairs
+    const rows = a
+      .map(pair)
+      .filter((x) => x && (!validAddress(q) || x.id === q))
+      .slice(0, 60)
+    return [...new Map(rows.reverse().map((x) => [x.id, x])).values()].reverse()
+  }
+  throw Error('请输入有效地址或名称')
+}
+const monitor = tracker(api)
+export function startApi(server, local = false) {
+  const league = createLeague(new DatabaseSync('.local/league.sqlite'), {
+    projects: () => api('pump'),
+    rpc: solana,
+  })
+  const settle = () => league.tick().catch(() => console.warn('MemeLeague 采样失败，将在下轮重试'))
+  settle()
+  const leagueTimer = setInterval(settle, 60000)
+  leagueTimer.unref()
+  server?.once('close', () => clearInterval(leagueTimer))
+  const scanX = () => discover().catch(() => {})
+  scanX()
+  const xTimer = setInterval(scanX, 900000)
+  xTimer.unref()
+  server?.once('close', () => clearInterval(xTimer))
+  monitor.start()
+  const timer = setInterval(monitor.start, 60000)
+  timer.unref()
+  server?.once('close', () => clearInterval(timer))
+  return apiHandler({
+    api,
+    local,
+    signer: signerInfo,
+    trustCloudflare: process.env.TRUST_CLOUDFLARE === '1',
+    league: (req, res, url) => handleLeague(req, res, league, url),
+    recheck: (req, res, name) => handleRecheck(req, res, rpc, name === 'anchor' ? portableAnchor : undefined),
+  })
+}

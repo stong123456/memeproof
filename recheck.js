@@ -13,7 +13,7 @@ export async function recheck(proof, rpc) {
   return result
 }
 
-export async function handleRecheck(req, res, rpc) {
+export async function handleRecheck(req, res, rpc, operation = recheck) {
   const fail = (status, error) => {
     res.statusCode = status
     res.end(JSON.stringify({ error }))
@@ -34,11 +34,11 @@ export async function handleRecheck(req, res, rpc) {
     return fail(400, '请求格式有误')
   }
   try {
-    res.end(JSON.stringify(await recheck(proof, rpc)))
+    res.end(JSON.stringify(await operation(proof, rpc)))
   } catch (error) {
     if (error instanceof TypeError || error.name === 'TimeoutError') {
       return fail(502, '主网节点暂不可用，请稍后重试')
     }
-    fail(422, error.message)
+    fail(422, /^[\u4e00-\u9fff]/.test(error.message) ? error.message : '无法核对凭证或交易')
   }
 }

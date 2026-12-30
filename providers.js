@@ -1,0 +1,100 @@
+import { validAddress, validSignature } from './solana.js'
+import { safeLink, projectLink } from './links.js'
+
+export const marketNumber = (n) =>
+  (typeof n === 'number' || (typeof n === 'string' && n.trim() !== '')) &&
+  Number.isFinite(Number(n)) &&
+  Number(n) >= 0
+    ? Number(n)
+    : null
+const text = (value, length = 256) => (typeof value === 'string' ? value.slice(0, length) : undefined)
+const knownImage = (value) => (safeLink(value, ['ipfs.io', 'cdn.dexscreener.com']) ? value : undefined)
+export function pumpCoin(x) {
+  if (
+    !validAddress(x?.mint) ||
+    !validAddress(x.creator) ||
+    typeof x.symbol !== 'string' ||
+    !x.symbol.trim() ||
+    typeof x.name !== 'string' ||
+    (x.description != null && (typeof x.description !== 'string' || x.description.length > 25000)) ||
+    x.hidden ||
+    x.nsfw ||
+    x.is_banned ||
+    x.chain_id !== 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp'
+  )
+    return null
+  return {
+    id: x.mint,
+    twitter: text(x.twitter, 2048),
+    live: x.is_currently_live === true,
+    symbol: text(x.symbol, 80),
+    name: text(x.name),
+    chain: 'Pump.fun',
+    url: 'https://pump.fun/coin/' + x.mint,
+    img: knownImage(x.image_uri),
+    description: x.description || '',
+    creator: x.creator,
+    tx: validSignature(x.create_tx) ? x.create_tx : undefined,
+    complete: typeof x.complete === 'boolean' ? x.complete : null,
+    volume1h: marketNumber(x.volume_1h_usd),
+    volume: marketNumber(x.volume_24h_usd),
+    cap: marketNumber(x.market_cap_usd),
+    price: marketNumber(x.price_usd),
+    pool: text(x.pump_swap_pool),
+    time: marketNumber(x.last_trade_timestamp),
+  }
+}
+
+export function pool(x) {
+  const a = x?.attributes
+  const id = x?.relationships?.base_token?.data?.id?.split('_').at(-1)
+  if (!/^0x[0-9a-f]{40}$/i.test(id) || !/^0x[0-9a-f]{40}$/i.test(a?.address) || typeof a.name !== 'string')
+    return null
+  return {
+    id,
+    symbol: text(a.name.split(' / ')[0], 80),
+    name: text(a.name),
+    chain: 'X Layer',
+    url: 'https://www.geckoterminal.com/x-layer/pools/' + a.address,
+    volume: marketNumber(a.volume_usd?.h24),
+    cap: marketNumber(a.market_cap_usd),
+    price: marketNumber(a.base_token_price_usd),
+    pool: a.address,
+  }
+}
+export function pair(x) {
+  if (
+    x?.chainId !== 'solana' ||
+    !validAddress(x.baseToken?.address) ||
+    typeof x.baseToken.symbol !== 'string'
+  )
+    return null
+  return {
+    id: x.baseToken.address,
+    name: text(x.baseToken.name),
+    symbol: text(x.baseToken.symbol, 80),
+    chain: 'Solana',
+    url: projectLink(x.url) ? x.url : undefined,
+    volume: marketNumber(x.volume?.h24),
+    cap: marketNumber(x.marketCap),
+    price: marketNumber(x.priceUsd),
+    img: knownImage(x.info?.imageUrl),
+    pool: text(x.pairAddress),
+    dex: text(x.dexId),
+  }
+}
+export function takeover(x, token) {
+  const name = text(x.description, 1000)
+  return {
+    ...(token || {
+      id: x.tokenAddress,
+      name,
+      symbol: x.tokenAddress.slice(0, 6),
+      chain: 'Solana',
+      url: projectLink(x.url) ? x.url : undefined,
+    }),
+    img: knownImage(x.icon) || token?.img,
+    claim: Date.parse(x.claimDate),
+    description: name,
+  }
+}
