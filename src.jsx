@@ -1,3 +1,4 @@
+import {Background} from './Background.jsx'
 import Evidence from './Evidence.jsx'
 import React,{useState as state,useEffect as effect} from 'react'
 import {createRoot} from 'react-dom/client'
@@ -84,7 +85,7 @@ function App(){
  <form onSubmit={search}><Search/><input required maxLength="180" value={q} onChange={e=>type(e.target.value)} placeholder="代币名称、地址或 Pump.fun 链接"/><button className="black">查询 <ArrowRight size={19}/></button></form>
  <div className="hot">在播 {pump.slice(0,3).map(a=><button key={a.id} onClick={()=>open(a)}>${a.symbol}</button>)}</div></div></section>}
  {home&&<div className="watch">
- {linked.length>0&&<div className="xlist"><b>X 原帖关联</b>{linked.slice(0,5).map(a=><button key={a.id} onClick={()=>open(a)}>{a.symbol} ↗</button>)}</div>}
+ <Background open={open}/>{linked.length>0&&<div className="xlist"><b>X 原帖关联</b>{linked.slice(0,5).map(a=><button key={a.id} onClick={()=>open(a)}>{a.symbol} ↗</button>)}</div>}
  {db.archive?.length>0&&<details className="archive"><summary>本机核验历史 · 锁仓与销毁</summary>{db.archive.map(a=><button className="feed" key={a.digest} onClick={()=>open({id:a.id,symbol:short(a.id),chain:'历史快照',archive:a.digest})}>{a.burn?'销毁':'锁仓'} · {short(a.id)} · {time(a.checked)}</button>)}</details>}
  <div className="row"><h2>承诺追踪</h2><small>本轮在播 {db.claims?.count??'…'} 个项目</small></div>
  <p>Pump.fun 简介候选 · 含历史项目 · {db.claims?.error?'采集失败，显示历史记录':time(db.claims?.checked)} · 点击查看证据</p>

@@ -1,3 +1,7 @@
+import {discover} from './discovery.js'
+import {stats,activity} from './watchdb.js'
+import {publicPosts} from './announcements.js'
+import {anchor} from './anchor.js'
 import {readFileSync,readdirSync} from 'node:fs'
 import {report} from './report.js'
 import {tracker} from './collector.js'
@@ -37,6 +41,13 @@ async function api(path,q){
  return {id:p.mint,digest:r.digest,checked:p.checked,lock:p.wallet.locks?.items.some(x=>x.transaction),burn:p.wallet.txs.some(x=>x.burns.length)}
  }).filter(x=>x.lock||x.burn).sort((a,b)=>b.checked-a.checked).slice(0,12)
  }
+ if(path==='stored'&&/^0x[0-9a-f]{64}$/.test(q)){
+ try{return JSON.parse(readFileSync('.local/anchors/'+q+'.json','utf8'))}catch{return {}}
+ }
+ if(path==='anchor')return anchor(q,rpc)
+ if(path==='watch')return stats(q)
+ if(path==='events'){const [id,page]=q.split(':');return activity(id,Math.max(0,Number(page)||0)*50)}
+ if(path==='posts')return publicPosts().filter(p=>p.claims.length)
  if(path==='report')return report(q,api,rpc,monitor)
  if(path==='proof'){
  if(sol.test(q)){
@@ -81,6 +92,7 @@ async function api(path,q){
 }
 const monitor=tracker(api)
 function setup(server){
+ const scanX=()=>discover().catch(()=>{});scanX();const xTimer=setInterval(scanX,900000);xTimer.unref();server.httpServer?.once('close',()=>clearInterval(xTimer))
  monitor.start();const timer=setInterval(monitor.start,60000);timer.unref();server.httpServer?.once('close',()=>clearInterval(timer))
  server.middlewares.use('/api',async(req,res)=>{
  res.setHeader('Content-Type','application/json')
@@ -90,6 +102,6 @@ function setup(server){
  catch(e){res.statusCode=502;res.end(JSON.stringify({error:e.message}))}
  })
 }
-export default {plugins:[{name:'proof-api',configureServer:setup,configurePreviewServer:setup}]}
+export default {server:{fs:{deny:['.env','.env.*','*.{crt,pem}','**/.git/**','**/.local/**']}},plugins:[{name:'proof-api',configureServer:setup,configurePreviewServer:setup}]}
 
 

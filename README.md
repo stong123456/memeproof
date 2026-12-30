@@ -51,3 +51,8 @@ X 原帖通过 Pump.fun 明确链接的 status ID 和 FxTwitter 读取，检查�
 详情打开时读取 Solana finalized 余额和有限样本，前台每 90 秒重查。可输入交易签名核查指定交易。Streamflow 使用 SDK 13.5 的标准 1104 字节账户，核对托管金库、撤销条件、首次释放时间和创建者。只确认当前未释放的整笔代币锁，未覆盖 LP 或其他协议。SPL Burn/BurnChecked 核对程序、Mint、签名和来源账户。未检出不代表不存在。
 
 vendor 中的 xlayer-pqc 来自 https://github.com/okx/xlayer-sdk/tree/31161954c8c279276aecb7c260dc286ca70750cb/pqc/js ，由 npm pack 生成。服务启动时生成临时 ML-DSA-65 密钥，重启轮换。签署 payload 的 SHA-256 摘要，在 X Layer 196 指定区块调用预编译。用 node verify.mjs 凭证路径 重新验证内容和签名。下载的凭证可自行复验，但无固定发布者身份、可信时间戳或链上持久性，外层 RPC 返回字段不在签名范围。服务仅限本地，.local 含公共数据查询历史，不要作为静态目录公开。
+## 永久摘要与后台任务
+
+网站和 npm run monitor 在两个独立进程运行。每个项目按 Pump.fun 创建者查询 Solana finalized 成功交易，每页 250 条，持久化新交易游标、历史游标及重试队列。自动注册在播列表里前四个带 X 原帖的项目和打开过核验报告的项目。关浏览器不影响进程，重启电脑后须重新启动服务。最新 50 条按页浏览，历史末页仅代表当前 RPC 可读范围。网页服务每 15 分钟额外拉取 DEX Screener 最新资料公开链接，FxTwitter 与 vxTwitter 仅按链接读取。默认禁用付费时间线。
+
+node compile.mjs 构建 MemeProof.sol。每个凭证由钱包单独确认创建合约，构造时验证链号和 ML-DSA-65 签名，运行时代码为 STOP、MemeProof:v1、摘要和签名公钥哈希。永久公开交易输入包含公钥、签名、摘要，需自行保存 JSON 原件。本地仅在核对交易回执、输入、合约代码后标记上链。未审计，模拟与实际广播分开。

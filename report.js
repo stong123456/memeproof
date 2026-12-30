@@ -1,3 +1,4 @@
+import {register,activity} from './watchdb.js'
 import {announcements} from './announcements.js'
 import {trace} from './trace.js'
 import {seal} from './seal.js'
@@ -33,9 +34,11 @@ export async function report(key,api,rpc,monitor){
  const x=await fromPage(id)
  p={id,creator:x.creator,twitter:x.twitter,description:x.description,tx:x.create_tx}
  }
+ register(p)
  const [social,wallet,source]=await Promise.all([announcements(p),trace(id,p.creator,sig),monitor.get(id)])
  for(const tx of wallet.txs)if(tx.burns.length||tx.locker||tx.signed&&tx.delta!=='0')log.prepare('INSERT OR IGNORE INTO events VALUES(?,?,?,?)').run(id,tx.signature,JSON.stringify(tx),tx.time||0)
  wallet.history=log.prepare('SELECT body FROM events WHERE mint=? ORDER BY at DESC LIMIT 30').all(id).map(x=>JSON.parse(x.body)).filter(x=>!wallet.txs.some(t=>t.signature===x.signature))
+ wallet.history=[...new Map([...wallet.history,...activity(id).filter(t=>t.related&&!wallet.txs.some(x=>x.signature===t.signature))].map(t=>[t.signature,t])).values()].slice(0,50)
  const socialCopy=structuredClone(social)
  correlate(socialCopy,wallet)
  const snapshot={mint:id,creator:p.creator,creation:p.tx,source:'https://pump.fun/coin/'+id,description:p.description,claims:source.claims,social:socialCopy,wallet,checked:Date.now()}

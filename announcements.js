@@ -21,7 +21,13 @@ async function collect(p,a){
  else limited=true
  }catch{limited=true}
  }
- if(process.env.TWITTER_TOKEN){
+ if(id&&!posts.length){
+ try{
+ const t=await fetch('https://api.vxtwitter.com/'+handle+'/status/'+id,{signal:AbortSignal.timeout(6500)}).then(r=>r.json())
+ if(String(t.tweetID)===id&&t.user_screen_name?.toLowerCase()===handle.toLowerCase()&&t.text)posts.push({id,text:t.text,date:t.date})
+ }catch{}
+ }
+ if(process.env.TWITTER_TOKEN&&process.env.ENABLE_PAID_X==='yes'){
  try{
  const r=await fetch('https://ai.6551.io/open/twitter_user_tweets',{method:'POST',headers:{authorization:'Bearer '+process.env.TWITTER_TOKEN,'content-type':'application/json'},body:JSON.stringify({username:handle,maxResults:15,product:'Latest'}),signal:AbortSignal.timeout(7000)})
  const j=await r.json()
@@ -34,7 +40,7 @@ async function collect(p,a){
 }
 export async function announcements(p){
  const a=account(p.twitter)
- if(!a)return {posts:[],limited:true}
+ if(!a)return {posts:publicPosts(p.id),limited:true}
  const key=p.id+p.twitter
  if(!fetched.has(key)||fetched.get(key).until<Date.now())fetched.set(key,{until:Date.now()+900000,task:collect(p,a)})
  const limited=await fetched.get(key).task
@@ -42,8 +48,18 @@ export async function announcements(p){
  const t=JSON.parse(r.body)
  return {...t,source:'https://x.com/'+a.handle+'/status/'+r.tweet,seen:r.seen,mentionsMint:t.text.includes(p.id),claims:extract(t.text)}
  })
- return {handle:a.handle,posts,limited}
+ const other=publicPosts(p.id).filter(t=>!posts.some(x=>x.id===t.id))
+ return {handle:a.handle,posts:[...posts,...other],limited}
 }
 export async function syncPosts(list){
  for(const p of list.filter(p=>account(p.twitter)?.id||process.env.TWITTER_TOKEN).slice(0,50))await announcements(p).catch(()=>{})
+}
+
+export function publicPosts(id=''){
+ const rows=db.prepare("SELECT * FROM posts WHERE (?='' OR mint=?) ORDER BY seen DESC LIMIT 50").all(id,id)
+ const seen=new Set()
+ return rows.filter(r=>{const k=r.mint+r.tweet;if(seen.has(k))return false;seen.add(k);return true}).map(r=>{
+ const t=JSON.parse(r.body)
+ return {...t,mint:r.mint,handle:r.handle,source:'https://x.com/'+r.handle+'/status/'+r.tweet,seen:r.seen,mentionsMint:t.text.includes(r.mint),claims:extract(t.text)}
+ })
 }

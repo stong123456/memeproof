@@ -4,7 +4,7 @@ const stream=PROGRAM_ID.mainnet
 const parsed={encoding:'jsonParsed',commitment:'finalized'}
 const txConfig={...parsed,maxSupportedTransactionVersion:1}
 const endpoint=process.env.SOLANA_RPC_URL||'https://api.mainnet-beta.solana.com'
-async function call(method,params){
+export async function call(method,params){
  const r=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),signal:AbortSignal.timeout(11000)})
  const j=await r.json()
  if(!r.ok||j.error||j.result==null)throw Error('节点未返回数据')

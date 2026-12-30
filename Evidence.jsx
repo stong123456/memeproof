@@ -1,3 +1,4 @@
+import {Anchor} from './Background.jsx'
 import React,{useState,useEffect} from 'react'
 const when=t=>new Date(t).toLocaleString('zh-CN',{hour12:false})
 const link=(url,text)=><a href={url} target="_blank" rel="noreferrer">{text} ↗</a>
@@ -15,9 +16,10 @@ function download(r){
  a.download='MemeProof-'+r.digest.slice(2,14)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
 }
 export default function Evidence({id,archive}){
+ const [pinned,pin]=useState(false)
  const [sig,change]=useState('')
  const [tick,refresh]=useState(0)
- useEffect(()=>{const t=setInterval(()=>{if(!archive&&!document.hidden&&!sig)refresh(n=>n+1)},90000);return()=>clearInterval(t)},[sig])
+ useEffect(()=>{const t=setInterval(()=>{if(!pinned&&!archive&&!document.hidden&&!sig)refresh(n=>n+1)},90000);return()=>clearInterval(t)},[sig,pinned])
  const [r,set]=useState(null),[input,type]=useState('')
  useEffect(()=>{
  let ok=true
@@ -36,11 +38,11 @@ export default function Evidence({id,archive}){
  return <div className="evidence">
  <div className="seal"><b>ML-DSA-65 · {r.chain===196?'X Layer 主网验签通过':'本机验签通过'}</b>
  <p>{when(checked)} {r.height?' · 区块 #'+r.height:' · 主网未确认'}</p>
- <details><summary>查看签名凭证</summary><p>本机服务签署本次采集快照。只读验签，无永久上链记录。不能证明原帖真实或承诺兑现。</p><code>{r.digest}</code><button onClick={()=>download(r)}>下载可复验凭证 ↓</button></details></div>
- {archive&&<p>历史快照 · {id} · 以下状态截至采集时</p>}<h4>X 公告线索</h4>
+ <details><summary>查看签名凭证</summary><p>本机服务签署本次采集快照。只读验签与永久存证分开核对。不能证明原帖真实或承诺兑现。</p><code>{r.digest}</code><button onClick={()=>download(r)}>下载可复验凭证 ↓</button></details></div>
+ {archive&&<p>历史快照 · {id} · 以下状态截至采集时</p>}<Anchor key={r.digest} receipt={r} pin={()=>pin(true)}/><h4>X 公告线索</h4>
  {s.handle?link('https://x.com/'+s.handle,'@'+s.handle):<p>没有可识别的关联账号。</p>}
  {s.posts.map(x=><div key={x.id+x.seen} className="finding"><b>{x.mentionsMint?'原帖包含本币地址':'未确认指向本币'}</b><blockquote>{x.text}</blockquote>{link(x.source,'X 原帖')}<p>{[...new Set(x.claims.map(c=>c.kind))].join(' · ')||'未识别到支持的承诺'} · {when(x.seen)} 采集</p>{x.claims.map((c,i)=><p key={i}><b>{c.kind} · {c.result}</b>　{c.reason}</p>)}</div>)}
- <p>{s.limited?'未获取完整时间线。':''}关联账号来自 Pump.fun 资料，身份未经签名确认。</p>
+ <p>{s.limited?'未获取完整时间线。':''}关联线索来自 Pump.fun 或 DEX Screener，身份未经签名确认。</p>
  <h4>Streamflow 锁仓</h4>
  {!w.locks?<p>锁仓节点暂不可用，待核实。</p>:<>
  <b>{locked.length?'创建者已锁 '+amount(total)+(BigInt(w.supply||0)>0n?' 枚 · 占当前供应 '+Number(total*10000n/BigInt(w.supply))/100+'%':' 枚'):'未确认创建者有效锁仓'}</b>
