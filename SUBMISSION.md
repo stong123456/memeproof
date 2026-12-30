@@ -1,0 +1,72 @@
+# MemeProof | X Layer × Pump.fun
+
+[正式产品](https://memeproof.fun/) · [数据看板](https://memeproof.fun/#stats) · [主网核验](https://memeproof.fun/#mainnet) · [原始凭证](public/mainnet.json) · [运行指南](HACKATHON.md)
+
+## 作品简介
+
+当项目简介写着“75% 的供应量已锁仓”，普通玩家如何区分声明和事实？MemeProof 按代币地址保留声明、创建钱包、可核对的交易和判断结果。用户可以在网页改动前下载签名原件，事后独立验证内容。参赛样本 HURRICANE 的锁仓比例仍待核实，缺少锁仓地址、数量基准和解锁时间。采集服务签名不代表发行人背书。
+
+## 团队与受众
+
+独立开发者石头（Stone），负责产品、开发、数据核验和运营。公开项目联系渠道为 [GitHub 仓库](https://github.com/stong123456/memeproof)。服务对象是需要核查项目历史的 Meme 玩家、社区接管成员和钱包数据团队。
+
+## 用户路径与商业模式
+
+1. 用户粘贴代币地址，以 Developer DNA 对比同一创建钱包的历史项目和承诺依据。
+2. 关注后通过 Promise Alert 查看声明变更、临期和创建钱包余额变化。采集有间隔，余额减少不能直接视为卖出。
+3. MemeLeague 用 Solana finalized 曲线状态判定一小时挑战。Proof Passport 签署整体战绩摘要，避免只展示成功案例。无押注或代币奖励。
+4. 个人核验与下载免费，选择永久存证的用户自行支付 OKB 网络费。后续拟向钱包和行情终端按调用量提供结构化证据 API，向社区提供批量订阅与告警服务。计划通过试点客户的重复调用、留存、付费意愿与单位采集成本验证可持续性。目前未验证营收，不出售评级或删除结论。
+
+## 活动期新增工作
+
+以 [21583b9 后的提交](https://github.com/stong123456/memeproof/compare/21583b9...main) 为保守对比范围。已有采集器、签名与单凭证合约不重复计入创新。
+
+| 提交 | 新增内容 |
+| --- | --- |
+| 89674d0、588f362 | 可携带的 ML-DSA 凭证、独立复验、挑战判断和结算 |
+| 31c7780、694b4cf | X Layer 登录、跨设备关注与战绩持久化 |
+| 16a8e4d | Developer DNA、Promise Alert、Proof Passport 及各自的签名快照 |
+| 02db756、ca9a6be | 地址级行情链接、生态入口与新手指南 |
+| 本次提交 | 生产签名样本、公开指标、交易找回、云端回执去重和主网比对 |
+
+## 评委复现
+
+打开[固定案例](https://memeproof.fun/#mainnet)，下载 JSON，点击「查看原件与主网复验」，使用 X Layer 196 只读验签。若已有交易，复制页面交易哈希填入复验框。无需连接钱包、开通数据库或支付费用。
+
+在 Node 24.14+（24.x）下执行以下命令。最后一条为模拟，不广播交易。
+
+~~~sh
+npm ci --ignore-scripts
+node verify.mjs public/mainnet.json --offline
+node verify.mjs public/mainnet.json
+node verify.mjs public/mainnet.json --simulate
+~~~
+
+- 代币 [HURRICANE](https://pump.fun/coin/HJLUGXbs3Y6HjVdhSicnMbyic5248HVktoofcZewpump)
+- 原文载荷 SHA-256 为 `0xa34b47138196e0d2541d2dedd458e5df32258711b302d3001ab24d5d22de07d8`
+- 生产公钥 SHA-256 为 `0x1717cb40ad17c5243d66c37a9ccf2f11198500a50d5f07c59df4d19ccd7594a9`
+- 一次主网只读核验高度为 79887463。复验时高度会更新。
+- [公开回执数据](https://memeproof.fun/api/stats) 中的 example.txid 和 example.addr 为对应部署交易和合约。字段缺失代表尚未登记，不能将预编译地址、样本摘要或模拟当作项目交易提交。
+- 取得交易后运行 `node verify.mjs public/mainnet.json 0x实际交易哈希`，比对创建输入、交易状态、规范区块、零转账金额及合约运行代码。合约构造阶段调用预编译，交易输入包含签名和公钥，运行代码保存摘要和公钥哈希。原文需独立保存。
+
+## 指标口径
+
+看板每分钟读取生产数据。收录项目、声明条目和创建地址为当前采集窗口，免费实例重启会重建。挑战身份按游客或钱包标识去重，非真实人数。签发数为已登记的唯一内容摘要，包含服务采集和参赛样本。存证数只计核验成功的不同摘要。无需登录即可查看聚合结果。指标不代表自然增长、收入或所有链上活动。
+
+## English summary
+
+MemeProof helps meme traders and community researchers check what a project promised and preserve the evidence behind a decision. Developer DNA links launches by creator wallet. Promise Alert surfaces changes and deadlines. Proof Passport records prediction outcomes. A signed snapshot preserves the wording of a claim without certifying its truth.
+
+Stone is the solo builder. Individual checks are free. Metered evidence APIs for wallets and community alerts are proposed revenue channels. Revenue and external adoption are unproven.
+
+Download the [signed specimen](https://memeproof.fun/mainnet.json) and follow the commands above. ML-DSA-65 verification runs on X Layer mainnet. A confirmed deployment binds the digest to a public key hash. Check the [live receipt](https://memeproof.fun/#mainnet) before citing any contract. Read-only verification and gas simulation do not create onchain records.
+
+## 90 秒演示分镜
+
+| 时间 | 画面与解说 |
+| --- | --- |
+| 0–15 秒 | 展示 HURRICANE 原话。项目说锁了 75%，哪一笔交易能证明？ |
+| 15–35 秒 | 查创建钱包和核验依据。标明待核实，展示星标关注和变化提醒。 |
+| 35–50 秒 | 展示一小时判断规则和护照，说明未结算不算命中。 |
+| 50–75 秒 | 下载原件，执行本地验签、主网复验和已确认交易比对。未部署时只展示只读结果。 |
+| 75–90 秒 | 展示实时口径、免费用户路径和拟议的 API 商业模式。 |

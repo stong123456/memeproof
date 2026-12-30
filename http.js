@@ -25,6 +25,7 @@ const routes = {
   },
   ...Object.fromEntries(
     [
+      'stats',
       'alerts',
       'passport',
       'alertproof',

@@ -1,3 +1,4 @@
+import { registerAnchor } from './metrics.js'
 import { buildRequest, checkMainnet } from './receipt.js'
 import { deployment, matchDeployment } from './capsule.js'
 
@@ -10,6 +11,7 @@ export async function recheck(proof, rpc) {
   const request = buildRequest(proof)
   const result = await checkMainnet(request, rpc)
   if (proof.txid) result.anchor = await matchDeployment(proof.txid, deployment(proof, request), rpc)
+  if (result.anchor) await registerAnchor(proof.digest, result.anchor)
   return result
 }
 

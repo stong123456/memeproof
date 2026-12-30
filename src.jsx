@@ -1,5 +1,6 @@
 import { imageSources } from './images.js'
 import { Explore, PumpGuide, Ecosystem } from './Guide.jsx'
+import { Stats } from './Stats.jsx'
 import WalletLogin from './WalletLogin.jsx'
 import { inspectReceipt, checkFingerprint } from './receipt.js'
 import { Alerts, DNA } from './Intel.jsx'
@@ -516,6 +517,7 @@ function App() {
           </div>
         </section>
       )}
+      {home && <Stats verify={verify} />}
       {home && <Radar {...{ db, busy, refresh, errors, open, Avatar, verify }} />}
       {home && (
         <div className="watch">

@@ -1,3 +1,4 @@
+import { pool } from './cloud.js'
 import { sha256 } from 'ethers'
 import * as pq from 'xlayer-pqc/ml-dsa'
 import { domain, hashText, inspectReceipt, checkMainnet } from './receipt.js'
@@ -44,6 +45,13 @@ export function signSnapshot(snapshot) {
     request,
   }
   inspectReceipt(receipt)
+  if (pool && process.env.RENDER_SERVICE_ID)
+    pool
+      .query('insert into mp.issued(digest,kind) values($1,$2) on conflict do nothing', [
+        digest,
+        snapshot.kind || 'report',
+      ])
+      .catch(() => console.warn('签发计数暂不可用'))
   return receipt
 }
 

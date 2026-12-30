@@ -1,3 +1,4 @@
+import { registerAnchor, stored } from './metrics.js'
 import { saveJson } from './files.js'
 import { inspectReceipt, buildRequest } from './receipt.js'
 import { deployment, matchDeployment, simulateDeployment } from './capsule.js'
@@ -28,10 +29,12 @@ export async function portableAnchor(proof, rpc) {
 }
 async function resolveAnchor(digest, hash, { data, record }, rpc) {
   const file = '.local/anchors/' + digest + '.json'
-  const txid = hash || (existsSync(file) && JSON.parse(readFileSync(file)).txid)
+  const txid =
+    hash || (await stored(digest))?.txid || (existsSync(file) && JSON.parse(readFileSync(file)).txid)
   if (txid) {
     const result = { ...(await matchDeployment(txid, { record, data }, rpc)), digest }
     if (result.pending) return result
+    await registerAnchor(digest, result)
     if (!existsSync(file)) saveJson(file, result)
     return result
   }

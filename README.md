@@ -1,6 +1,6 @@
-# MemeProof · 产品说明 v0.5
+# MemeProof · Meme 项目承诺与信誉验证平台
 
-**Meme 项目承诺与信誉验证平台**
+[打开产品](https://memeproof.fun/) · [真实数据看板](https://memeproof.fun/#stats) · [X Layer 主网案例](https://memeproof.fun/#mainnet) · [参赛材料与复现步骤](SUBMISSION.md)
 
 贴一个代币地址，看看谁承诺过什么、哪些已经做到、下一件事什么时候能验证。
 

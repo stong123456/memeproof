@@ -1,3 +1,4 @@
+import { metrics, stored, featured } from './metrics.js'
 import { dna, personal, sweep } from './intelligence.js'
 import { pumpCoin, pool, pair, takeover } from './providers.js'
 import { apiHandler } from './http.js'
@@ -39,6 +40,7 @@ const dex = 'https://api.dexscreener.com/'
 const gecko = 'https://api.geckoterminal.com/api/v2/networks/x-layer/'
 
 async function api(path, q, local = false) {
+  if (path === 'stats') return metrics(await monitor.get())
   if (path === 'dna') return dna(q, api, read)
   if (path === 'statement' && validAddress(q)) {
     const data = await monitor.get(q)
@@ -74,6 +76,7 @@ async function api(path, q, local = false) {
       .slice(0, 12)
   }
   if (path === 'stored' && /^0x[0-9a-f]{64}$/.test(q)) {
+    if (accountPool) return (await stored(q)) || {}
     try {
       return JSON.parse(readFileSync('.local/anchors/' + q + '.json', 'utf8'))
     } catch {
@@ -168,6 +171,13 @@ async function api(path, q, local = false) {
 }
 const monitor = tracker(api)
 export function startApi(server, local = false) {
+  if (accountPool && process.env.RENDER_SERVICE_ID)
+    accountPool
+      .query('insert into mp.issued(digest,kind) values($1,$2) on conflict do nothing', [
+        featured.digest,
+        'dna',
+      ])
+      .catch(() => console.warn('样本计数暂不可用'))
   const league = createLeague(new DatabaseSync('.local/league.sqlite'), {
     remote: accountPool,
     projects: () => api('pump'),

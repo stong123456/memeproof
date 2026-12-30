@@ -32,7 +32,7 @@ const server = createServer(
     }
     const file = path === '/' ? '/index.html' : path
     if (
-      !/^\/(detective\.png|duck-(32|64|180|256|800)\.png|proof\.svg|example\.json|index\.html|logo\.svg|duck\.webp|assets\/[\w-]+\.(css|js))$/.test(
+      !/^\/(detective\.png|duck-(32|64|180|256|800)\.png|proof\.svg|mainnet\.json|example\.json|index\.html|logo\.svg|duck\.webp|assets\/[\w-]+\.(css|js))$/.test(
         file,
       )
     ) {

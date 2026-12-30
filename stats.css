@@ -1,0 +1,76 @@
+#stats {
+  margin: 30px 0;
+  scroll-margin-top: 24px;
+}
+#stats h2,
+#mainnet h3 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 10px;
+}
+.stat-grid div {
+  background: white;
+  padding: 14px;
+  border: 2px solid;
+  border-radius: 14px;
+}
+.stat-grid div:last-child {
+  background: #ffe026;
+}
+#stats summary {
+  cursor: pointer;
+  font-weight: bold;
+  font-size: 14px;
+}
+#mainnet {
+  margin-top: 16px;
+  background: #fff9d8;
+  overflow-wrap: anywhere;
+  scroll-margin-top: 20px;
+}
+#mainnet h3 {
+  margin: 0 0 12px;
+}
+#mainnet .anchor {
+  margin: 16px 0;
+  background: white;
+  padding: 14px;
+  border-radius: 12px;
+}
+#mainnet form {
+  flex-wrap: wrap;
+}
+#mainnet form span:empty {
+  display: none;
+}
+#mainnet code {
+  white-space: normal;
+  word-break: break-all;
+}
+@media (max-width: 960px) {
+  .stat-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .stat-grid div {
+    padding: 8px;
+  }
+  .stat-grid small {
+    font-size: 12px;
+  }
+  .stat-grid {
+    gap: 5px;
+  }
+  .stat-grid strong {
+    font-size: 19px;
+  }
+  #stats .title h2 {
+    font-size: 20px;
+  }
+}

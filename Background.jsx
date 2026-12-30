@@ -134,7 +134,7 @@ export function Background({ open }) {
     </div>
   )
 }
-export function Anchor({ receipt, pin }) {
+export function Anchor({ receipt, pin, onConfirmed }) {
   const sending = React.useRef(false)
   const trusted = import.meta.env.VITE_MEMEPROOF_TRUSTED_FINGERPRINT
   const key = 'memeproof:tx:' + receipt.digest
@@ -166,6 +166,7 @@ export function Anchor({ receipt, pin }) {
         throw Error('无有效部署回执')
       if (result.data) checkedDeployment(receipt, result, trusted)
       set(result)
+      if(result.addr)onConfirmed?.()
     } catch (e) {
       say(e.message)
     } finally {
