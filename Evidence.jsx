@@ -1,3 +1,4 @@
+import {download} from './Verifier.jsx'
 import {Anchor} from './Background.jsx'
 import React,{useState,useEffect} from 'react'
 const when=t=>new Date(t).toLocaleString('zh-CN',{hour12:false})
@@ -10,12 +11,7 @@ function format(n,d){
  const part=d?z.slice(-d).replace(/0+$/,''):''
  return (x<0n?'−':'')+BigInt(d?z.slice(0,-d):z).toLocaleString('en')+(part?'.'+part:'')
 }
-function download(r){
- const a=document.createElement('a')
- a.href=URL.createObjectURL(new Blob([JSON.stringify(r,null,2)],{type:'application/json'}))
- a.download='MemeProof-'+r.digest.slice(2,14)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
-}
-export default function Evidence({id,archive}){
+export default function Evidence({id,archive,verify}){
  const [pinned,pin]=useState(false)
  const [sig,change]=useState('')
  const [tick,refresh]=useState(0)
@@ -36,10 +32,11 @@ export default function Evidence({id,archive}){
  const total=locked.reduce((n,a)=>n+BigInt(a.deposit),0n)
  const burns=w.txs.flatMap(x=>x.burns)
  return <div className="evidence">
- <div className="seal"><b>ML-DSA-65 · {r.chain===196?'X Layer 主网验签通过':'本机验签通过'}</b>
+ <div className="seal"><b>ML-DSA-65 · {r.chain===196?'采集时主网只读验签通过':'服务端本地验签通过'}</b>
  <p>{when(checked)} {r.height?' · 区块 #'+r.height:' · 主网未确认'}</p>
- <details><summary>查看签名凭证</summary><p>本机服务签署本次采集快照。只读验签与永久存证分开核对。不能证明原帖真实或承诺兑现。</p><code>{r.digest}</code><button onClick={()=>download(r)}>下载可复验凭证 ↓</button></details></div>
- {archive&&<p>历史快照 · {id} · 以下状态截至采集时</p>}<Anchor key={r.digest} receipt={r} pin={()=>pin(true)}/><h4>X 公告线索</h4>
+ <div className="links"><button onClick={()=>verify(r)}>独立复验 ↗</button><button onClick={()=>download(r)}>下载凭证 ↓</button></div>
+ <details><summary>查看签名凭证</summary><p>本机服务签署本次采集快照。只读验签与永久存证分开核对。不能证明原帖真实或承诺兑现。</p><code>{r.digest}</code></details></div>
+ {archive&&<><p>历史快照 · {id} · 以下状态截至采集时</p>{JSON.parse(r.payload).claims?.map((c,i)=><blockquote key={i}>{c.quote}<p>{c.status} · {c.reason}</p></blockquote>)}</>}<Anchor key={r.digest} receipt={r} pin={()=>pin(true)}/><h4>X 公告线索</h4>
  {s.handle?link('https://x.com/'+s.handle,'@'+s.handle):<p>没有可识别的关联账号。</p>}
  {s.posts.map(x=><div key={x.id+x.seen} className="finding"><b>{x.mentionsMint?'原帖包含本币地址':'未确认指向本币'}</b><blockquote>{x.text}</blockquote>{link(x.source,'X 原帖')}<p>{[...new Set(x.claims.map(c=>c.kind))].join(' · ')||'未识别到支持的承诺'} · {when(x.seen)} 采集</p>{x.claims.map((c,i)=><p key={i}><b>{c.kind} · {c.result}</b>　{c.reason}</p>)}</div>)}
  <p>{s.limited?'未获取完整时间线。':''}关联线索来自 Pump.fun 或 DEX Screener，身份未经签名确认。</p>

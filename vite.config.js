@@ -1,3 +1,6 @@
+import {statement} from './statement.js'
+import {signSnapshot} from './seal.js'
+import {handleRecheck} from './recheck.js'
 import pools from './pools.json' with {type:'json'}
 import {discover} from './discovery.js'
 import {stats,activity} from './watchdb.js'
@@ -33,6 +36,11 @@ function pair(x){
  return {id:x.baseToken.address,name:x.baseToken.name,symbol:x.baseToken.symbol,chain:'Solana',url:x.url,volume:x.volume?.h24,cap:x.marketCap,price:x.priceUsd,img:x.info?.imageUrl,pool:x.pairAddress,dex:x.dexId}
 }
 async function api(path,q){
+ if(path==='statement'&&sol.test(q)){
+ const data=await monitor.get(q)
+ const snapshot=statement(data)
+ return snapshot?{...data,receipt:signSnapshot({...snapshot,kind:'statement'})}:data
+ }
  if(path==='claims'){if(q&&!sol.test(q))throw Error('无效地址');return monitor.get(q)}
  if(path==='archive'){
  if(q&&/^0x[0-9a-f]{64}$/.test(q))return JSON.parse(readFileSync('.local/receipts/'+q+'.json','utf8'))
@@ -105,6 +113,7 @@ function setup(server){
  res.setHeader('Content-Type','application/json')
  res.setHeader('Cache-Control','no-store')
  const u=new URL(req.url,'http://localhost')
+ if(u.pathname==='/recheck')return handleRecheck(req,res,rpc)
  try{res.end(JSON.stringify(await api(u.pathname.slice(1),u.searchParams.get('q')||'')))}
  catch(e){res.statusCode=502;res.end(JSON.stringify({error:e.message}))}
  })

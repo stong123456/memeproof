@@ -1,3 +1,4 @@
+import {reportSource} from './statement.js'
 import {register,activity} from './watchdb.js'
 import {announcements} from './announcements.js'
 import {trace} from './trace.js'
@@ -41,7 +42,7 @@ export async function report(key,api,rpc,monitor){
  wallet.history=[...new Map([...wallet.history,...activity(id).filter(t=>t.related&&!wallet.txs.some(x=>x.signature===t.signature))].map(t=>[t.signature,t])).values()].slice(0,50)
  const socialCopy=structuredClone(social)
  correlate(socialCopy,wallet)
- const snapshot={mint:id,creator:p.creator,creation:p.tx,source:'https://pump.fun/coin/'+id,description:p.description,claims:source.claims,social:socialCopy,wallet,checked:Date.now()}
+ const snapshot={...reportSource(p,source),social:socialCopy,wallet,checked:Date.now()}
  const receipt=await seal(snapshot,rpc)
  writeFileSync('.local/receipts/'+receipt.digest+'.json',JSON.stringify(receipt))
  return receipt

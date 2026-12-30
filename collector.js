@@ -91,6 +91,6 @@ export function tracker(api){
  if(p&&rows.length&&!feed.some(a=>a.id===id)&&extract(p.description).length)feed.unshift(await assess(rows[0],p.live,null))
  if(!rows.length)return {failed,claims:[]}
  const proof=!failed&&extract(p.description).some(c=>['mint','freeze'].includes(c.key))?await api('proof',id).catch(()=>null):null
- return {...await assess(rows[0],p?.live,proof),failed,history:rows.slice(1).map(r=>({text:JSON.parse(r.body).description,seen:r.seen}))}
+ return {...await assess(rows[0],p?.live,proof),failed,history:rows.slice(1).map(r=>({text:JSON.parse(r.body).description,seen:r.seen,latest:r.latest}))}
  }}
 }
