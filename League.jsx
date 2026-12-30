@@ -37,7 +37,7 @@ function identity() {
   return key
 }
 async function request(path = '', body) {
-  const headers = { 'X-MemeProof-Player': identity() }
+  const headers = document.body.dataset.wallet ? { 'X-MemeProof-Wallet': document.body.dataset.wallet } : { 'X-MemeProof-Player': identity() }
   if (body) headers['Content-Type'] = 'application/json'
   const response = await fetch('/api/league' + path, {
     headers,
@@ -239,7 +239,7 @@ export default function League({ pump, open, verify, Avatar, legacy, refreshing 
           曲线账户，服务运行时每分钟尝试采样。截止前确认完成，判「能完成」。到期时或之后仍未完成，判「不能完成」。若仅在截止后看到完成，则不计分。数据缺失时等待复查。
         </p>
         <p>
-          按提交顺序统计已结算判断，跳过待结算和证据不足的记录。判断与服务器签名保存在服务端，理由只保存在本机。清除站点数据或切换浏览器会失去本机身份，服务器重置也可能导致记录丢失。请下载凭证留存。无需钱包或押注。
+          按提交顺序统计已结算判断，跳过待结算和证据不足的记录。判断与服务器签名保存在服务端，理由只保存在本机。钱包和游客战绩分开保存。清除站点数据会丢失游客身份，免费服务器重置也可能清空战绩，请下载凭证留存。
         </p>
       </details>
       {notice && (
@@ -303,7 +303,7 @@ export default function League({ pump, open, verify, Avatar, legacy, refreshing 
                         placeholder="写下理由（选填，仅存本机）"
                         aria-label="判断理由"
                       />
-                      <small>提交后无法修改 · 匿名保存判断</small>
+                      <small>提交后无法修改 · 按当前身份记录</small>
                       {error && <p role="alert">{error}</p>}
                       <div className="row">
                         <button
@@ -371,3 +371,4 @@ export default function League({ pump, open, verify, Avatar, legacy, refreshing 
     </div>
   )
 }
+

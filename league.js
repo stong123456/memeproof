@@ -1,3 +1,4 @@
+import { currentWallet } from './auth.js'
 import { outcome, windowMs } from './settlement.js'
 import { inspectReceipt } from './receipt.js'
 export { outcome, windowMs }
@@ -175,8 +176,10 @@ export async function handleLeague(req, res, league, url) {
     res.end(JSON.stringify({ error }))
   }
   const token = req.headers['x-memeproof-player']?.match(/^([a-f0-9]{64})$/)?.[1]
-  if (!token) return fail(401, '缺少本机身份')
-  const player = createHash('sha256').update(token).digest('hex')
+  const address = currentWallet(req)
+  if (req.headers['x-memeproof-wallet'] && req.headers['x-memeproof-wallet'] !== address) return fail(401, '登录状态已变化，请刷新页面')
+  if (!token && !address) return fail(401, '缺少本机身份')
+  const player = createHash('sha256').update(address ? 'wallet:196:' + address : token).digest('hex')
   try {
     if (req.method === 'GET') {
       const mint = url.searchParams.get('mint')

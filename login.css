@@ -1,0 +1,8 @@
+.accountbar{display:flex;gap:10px;align-items:center;flex-shrink:0}
+.login{position:relative;z-index:2}
+.walletButton,.walletMenu button{border:1.8px solid #151513;border-radius:11px;background:#ffdf32;padding:12px 14px;font-size:15px;white-space:nowrap}
+.walletMenu{position:absolute;right:0;top:calc(100% + 10px);padding:20px;width:min(315px,89vw);background:#fffef9;border:2px solid #151513;border-radius:16px;box-shadow:3px 4px #151513;overflow-wrap:anywhere}
+.walletMenu button{width:100%;justify-content:center}.walletMenu p[role=alert]{color:#a02e14}
+@media(max-width:1150px){.accountbar .favorite span{display:none}.accountbar .favorite{padding:12px}header nav button{padding-inline:7px}}
+@media(max-width:680px){.accountbar{gap:5px}.walletButton{font-size:12px;gap:4px;padding:9px 8px}.accountbar .favorite{padding:9px}.walletButton svg:last-child{display:none}header .brand{font-size:20px;gap:5px}header .brand img{width:29px}}
+@media(max-width:390px){header .brand{font-size:18px}header .brand img{width:24px}.walletButton svg{display:none}.accountbar .favorite{padding:7px}}

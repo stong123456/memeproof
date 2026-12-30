@@ -1,3 +1,4 @@
+import WalletLogin from './WalletLogin.jsx'
 import { inspectReceipt, checkFingerprint } from './receipt.js'
 import { loadRecords, storeText } from './storage.js'
 import { safeLink as safe, projectLink } from './links.js'
@@ -183,6 +184,7 @@ function Claims({ id, tick, verify }) {
   )
 }
 function App() {
+  const [wallet, session] = state(undefined)
   const [verifying, verify] = state(null)
   const [looking, lookup] = state(false)
   const searchId = React.useRef(0)
@@ -411,11 +413,11 @@ function App() {
             </button>
           ))}
         </nav>
-        <button className="favorite" onClick={() => nav('我的关注')}>
+        <div className="accountbar"><button className="favorite" aria-label="我的关注" onClick={() => nav('我的关注')}>
           <Star size={18} fill="#ffdc21" />
-          我的关注 {saved.length || ''}
+          <span>我的关注 {saved.length || ''}</span>
         </button>
-      </header>
+      <WalletLogin address={wallet} update={session}/></div></header>
       {home && (
         <section>
           <div className="art" />
@@ -538,7 +540,7 @@ function App() {
         <p>DEX Screener 收录的 Solana 社区接管申领。申领本身不能证明链上权限已经移交。</p>
       )}
       {page === 'MemeLeague' ? (
-        <League {...{ pump, open, verify, Avatar }} legacy={votes} refreshing={busy} />
+        wallet===undefined ? <p>正在读取登录状态…</p> : <League key={wallet||'guest'} {...{ pump, open, verify, Avatar }} legacy={wallet?{}:votes} refreshing={busy} />
       ) : (
         grid(home ? pump.slice(0, 3) : list)
       )}

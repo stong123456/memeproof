@@ -1,3 +1,4 @@
+import { auth } from './auth.js'
 import { isIP } from 'node:net'
 import { validAddress, validSignature } from './solana.js'
 
@@ -21,7 +22,7 @@ const routes = {
     return validAddress(id) && /^\d{1,5}$/.test(page) && !extra.length
   },
   ...Object.fromEntries(
-    ['health', 'pump', 'x', 'block', 'cto', 'posts', 'recheck', 'signer', 'league'].map((k) => [
+    ['auth', 'health', 'pump', 'x', 'block', 'cto', 'posts', 'recheck', 'signer', 'league'].map((k) => [
       k,
       (q) => q === '',
     ]),
@@ -37,7 +38,7 @@ export function route(method, raw) {
   const post = method === 'POST'
   if (
     post
-      ? !['recheck', 'league', 'anchor'].includes(name)
+      ? !['recheck', 'league', 'anchor', 'auth'].includes(name)
       : !['GET', 'HEAD'].includes(method) || name === 'recheck'
   )
     return { error: 405 }
@@ -120,6 +121,7 @@ export function apiHandler({ api, league, recheck, local = false, signer, trustC
         if (name === 'archive' || (name === 'anchor' && req.method !== 'POST'))
           return send(404, { error: '请导入已下载的原件' })
       }
+      if (name === 'auth') return await auth(req, res, send)
       if (name === 'signer') return send(200, signer)
       if (name === 'league') return await league(req, res, url)
       if (name === 'recheck' || (name === 'anchor' && req.method === 'POST'))
