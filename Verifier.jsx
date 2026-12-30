@@ -1,3 +1,4 @@
+import { decisions } from './passport.js'
 import React, { useRef, useState } from 'react'
 import {
   ArrowUpRight,
@@ -79,6 +80,32 @@ function Result({ file, receipt, snapshot, fingerprint }) {
       )}
       {Number.isSafeInteger(snapshot.checked) && (
         <p>记录时间（签名者提供） · {new Date(snapshot.checked).toLocaleString('zh-CN')}</p>
+      )}
+      {['league-pick', 'league-result'].includes(snapshot.kind) && typeof snapshot.choice === 'boolean' && (
+        <div className="finding">
+          <b>联合曲线 1 小时挑战 · {snapshot.choice ? '能完成' : '不能完成'}</b>
+          <p>截止 {new Date(snapshot.deadline).toLocaleString('zh-CN')}</p>
+          {snapshot.kind === 'league-result' && (
+            <>
+              <b>结算 · {Object.hasOwn(decisions, snapshot.status) ? decisions[snapshot.status] : '未知'}</b>
+              <p>对应判断的 SHA-256 摘要</p>
+              <code>{String(snapshot.prediction)}</code>
+            </>
+          )}
+          {[snapshot.start, snapshot.sample].map(
+            (s, i) =>
+              Number.isSafeInteger(s?.slot) && (
+                <p key={i}>
+                  {i ? '结算' : '提交'}采样 ·{' '}
+                  {s.complete === true ? '已完成' : s.complete === false ? '未完成' : '未确认'} ·{' '}
+                  {new Date(s.time).toLocaleString('zh-CN')}
+                  <a href={'https://solscan.io/block/' + s.slot} target="_blank" rel="noreferrer">
+                    Solana Slot {s.slot} ↗
+                  </a>
+                </p>
+              ),
+          )}
+        </div>
       )}
       {claims.map(
         (c, i) =>
@@ -190,7 +217,12 @@ export default function Verifier({ initial, close }) {
         ? JSON.parse(await file.text())
         : initial || (await fetch('/example.json').then((r) => r.json()))
       const result = inspectReceipt(receipt)
-      const label = result.snapshot.kind === 'statement' ? '声明与近期版本' : '项目快照'
+      const label =
+        new Map([
+          ['statement', '声明与近期版本'],
+          ['league-pick', 'MemeLeague 判断'],
+          ['league-result', 'MemeLeague 结算'],
+        ]).get(result.snapshot.kind) || '项目快照'
       if (token === serial.current)
         show({ receipt, ...result, file: file?.name || (initial ? label : '示例 · 代币 $TESTNET 历史快照') })
     } catch (err) {

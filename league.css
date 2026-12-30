@@ -1,0 +1,305 @@
+.league {
+  scroll-margin: 24px;
+}
+.passport,
+.passport-brand,
+.metrics,
+.league-controls,
+.league-controls > span,
+.choices,
+.league-question {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.passport {
+  border: 2px solid;
+  border-radius: 20px;
+  background:
+    radial-gradient(#b098db70 1px, transparent 1px) right / 10px 10px,
+    #e3d9ff;
+  box-shadow: var(--shadow);
+  justify-content: space-between;
+  padding: 28px 36px;
+}
+.passport .badge {
+  background: var(--yellow);
+  border: 2px solid;
+  border-radius: 50%;
+  width: 70px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  transform: rotate(-10deg);
+  box-shadow: 2px 3px;
+}
+.passport-brand small {
+  color: #3a284c;
+  font-weight: 900;
+  font-size: 12px;
+  letter-spacing: 1.2px;
+}
+.passport h2 {
+  margin-top: 4px;
+  font-size: 28px;
+}
+.metrics {
+  justify-content: space-evenly;
+  width: 64%;
+  text-align: center;
+  gap: 0;
+}
+.metrics > div {
+  flex: 1;
+  border-left: 1px dashed #665a7b;
+}
+.metrics small {
+  color: #3c3251;
+  font-weight: 600;
+}
+.metrics strong {
+  font-size: 30px;
+  margin-bottom: 4px;
+}
+.league-controls {
+  margin: 32px 0 13px;
+  justify-content: space-between;
+}
+.league-controls > span {
+  font-size: 14px;
+  gap: 6px;
+}
+.rules {
+  background: #f1efe7;
+  padding: 5px 16px;
+  border: 1px solid #d6d4ca;
+  border-radius: 12px;
+  margin-bottom: 20px;
+  overflow-wrap: anywhere;
+}
+.rules summary {
+  font-weight: 600;
+}
+.league-question {
+  gap: 8px;
+  margin: 24px 0 16px;
+}
+.league-question h3 {
+  font-size: 19px;
+  width: auto;
+  margin: 0;
+}
+.league .grid {
+  align-items: start;
+  margin-bottom: 20px;
+}
+.play-card .identity {
+  width: 100%;
+}
+.play-card .identity > svg {
+  margin-left: auto;
+}
+.play-card .avatar {
+  width: 48px;
+  font-size: 17px;
+}
+.play-card strong {
+  font-size: 20px;
+}
+.choices {
+  gap: 10px;
+  margin-top: 19px;
+}
+.choices button {
+  flex: 1;
+  justify-content: center;
+  font-size: 14px;
+  padding: 11px 4px;
+  border: 1.5px solid;
+  border-radius: 10px;
+}
+.choices button:first-child {
+  background: #cff5de;
+}
+.choices button:last-child {
+  background: #ffe1df;
+}
+.choices button[aria-pressed='true'] {
+  box-shadow: 2px 2px;
+  background: var(--yellow);
+}
+.play-card.selected {
+  box-shadow: var(--shadow);
+  background: #fffcdf;
+}
+.play-card form {
+  display: block;
+  border: 0;
+  padding: 0;
+  margin: 18px 0 0;
+  background: none;
+  box-shadow: none;
+}
+.play-card textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 78px;
+  font-size: 14px;
+  font-family: inherit;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid #868477;
+}
+.play-card form .row {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.play-card .black {
+  border-radius: 9px;
+  padding: 11px;
+}
+.league [role='alert'] {
+  color: #972d17;
+}
+.league-success {
+  background: #d5f6dc;
+  border-radius: 10px;
+  padding: 12px;
+  color: #155539;
+}
+.play-token {
+  min-width: 0;
+  font-size: 21px;
+}
+.play-token span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.outcome {
+  font-size: 13px;
+  background: #fff1b9;
+  padding: 7px 10px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.outcome.hit {
+  background: #cff5de;
+}
+.outcome.miss {
+  background: #ffe1df;
+}
+.outcome.unknown {
+  background: #eee;
+}
+.play-history blockquote {
+  overflow-wrap: anywhere;
+}
+.play-history .links {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  gap: 12px;
+  font-size: 13px;
+}
+.load-games {
+  margin: auto;
+}
+@media (max-width: 850px) {
+  .passport {
+    padding: 21px;
+  }
+  .passport-brand small {
+    font-size: 10px;
+  }
+  .passport h2 {
+    font-size: 22px;
+  }
+  .metrics strong {
+    font-size: 24px;
+  }
+  .metrics small {
+    font-size: 12px;
+  }
+}
+@media (max-width: 680px) {
+  .passport {
+    display: block;
+    padding: 16px 12px;
+  }
+  .passport-brand {
+    justify-content: center;
+  }
+  .passport .badge {
+    width: 47px;
+  }
+  .passport .badge svg {
+    width: 26px;
+  }
+  .metrics {
+    width: 100%;
+    margin-top: 18px;
+  }
+  .metrics > div:first-child {
+    border: none;
+  }
+  .metrics strong {
+    font-size: 19px;
+  }
+  .metrics small {
+    font-size: 10px;
+  }
+  .league-controls {
+    gap: 5px;
+    margin-top: 22px;
+  }
+  .league-controls > span {
+    font-size: 11px;
+    gap: 3px;
+  }
+  .league-controls > span svg {
+    display: none;
+  }
+  .league-question h3 {
+    font-size: 15px;
+  }
+  .league-question {
+    gap: 5px;
+  }
+  .league-question svg {
+    width: 16px;
+  }
+  .league .grid {
+    gap: 15px;
+  }
+}
+@media (max-width: 374px) {
+  .league-controls {
+    flex-wrap: wrap;
+  }
+}
+
+.play-market {
+  display: flex;
+  gap: 12%;
+  background: #f6f5ef;
+  padding: 10px 14px;
+  border-radius: 10px;
+  color: #686861;
+  font-size: 12px;
+  margin-top: 17px;
+}
+.play-market b {
+  display: block;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.play-market + .choices {
+  margin-top: 13px;
+}
+.row.title:has(+ .league) h2 {
+  margin-right: auto;
+}
+.play-card .identity > div {
+  flex: 1;
+}

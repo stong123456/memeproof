@@ -1,3 +1,6 @@
+import {createLeague,handleLeague} from './league.js'
+import {call as solana} from './trace.js'
+import {DatabaseSync} from 'node:sqlite'
 import {statement} from './statement.js'
 import {signSnapshot} from './seal.js'
 import {handleRecheck} from './recheck.js'
@@ -75,7 +78,7 @@ async function api(path,q){
  }
  if(path==='pump'){
  const a=await read('https://frontend-api-v3.pump.fun/coins/currently-live?limit=50&offset=0')
- return a.filter(x=>sol.test(x.mint)&&!x.hidden&&!x.nsfw&&!x.is_banned&&x.chain_id?.startsWith('solana')).map(x=>({id:x.mint,twitter:x.twitter,live:x.is_currently_live,symbol:x.symbol,name:x.name,chain:'Pump.fun',url:'https://pump.fun/coin/'+x.mint,img:x.image_uri,description:x.description,creator:x.creator,tx:x.create_tx,complete:x.complete,volume:x.volume_24h_usd,cap:x.market_cap_usd,price:x.price_usd,pool:x.pump_swap_pool,time:x.last_trade_timestamp}))
+ return a.filter(x=>sol.test(x.mint)&&!x.hidden&&!x.nsfw&&!x.is_banned&&x.chain_id?.startsWith('solana')).map(x=>({id:x.mint,twitter:x.twitter,live:x.is_currently_live,symbol:x.symbol,name:x.name,chain:'Pump.fun',url:'https://pump.fun/coin/'+x.mint,img:x.image_uri,description:x.description,creator:x.creator,tx:x.create_tx,complete:x.complete,volume1h:x.volume_1h_usd,volume:x.volume_24h_usd,cap:x.market_cap_usd,price:x.price_usd,pool:x.pump_swap_pool,time:x.last_trade_timestamp}))
  }
  if(path==='block'){
  const [chain,b]=await Promise.all([rpc('eth_chainId'),rpc('eth_getBlockByNumber',['latest',false])])
@@ -107,12 +110,19 @@ async function api(path,q){
 }
 const monitor=tracker(api)
 function setup(server){
+ const league=createLeague(new DatabaseSync('.local/league.sqlite'),{projects:()=>api('pump'),rpc:solana})
+ const settle=()=>league.tick().catch(()=>console.warn('MemeLeague 采样失败，将在下轮重试'))
+ settle()
+ const leagueTimer=setInterval(settle,60000)
+ leagueTimer.unref()
+ server.httpServer?.once('close',()=>clearInterval(leagueTimer))
  const scanX=()=>discover().catch(()=>{});scanX();const xTimer=setInterval(scanX,900000);xTimer.unref();server.httpServer?.once('close',()=>clearInterval(xTimer))
  monitor.start();const timer=setInterval(monitor.start,60000);timer.unref();server.httpServer?.once('close',()=>clearInterval(timer))
  server.middlewares.use('/api',async(req,res)=>{
  res.setHeader('Content-Type','application/json')
  res.setHeader('Cache-Control','no-store')
  const u=new URL(req.url,'http://localhost')
+ if(u.pathname==='/league')return handleLeague(req,res,league,u)
  if(u.pathname==='/recheck')return handleRecheck(req,res,rpc)
  try{res.end(JSON.stringify(await api(u.pathname.slice(1),u.searchParams.get('q')||'')))}
  catch(e){res.statusCode=502;res.end(JSON.stringify({error:e.message}))}

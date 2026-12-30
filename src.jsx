@@ -1,3 +1,4 @@
+import League from './League.jsx'
 import {Radar} from './Radar.jsx'
 import Verifier from './Verifier.jsx'
 import {Flame,ShieldCheck, Radio, Trophy, Users, Compass} from 'lucide-react'
@@ -48,7 +49,7 @@ function App(){
  const [verifying,verify]=state(null)
  const [looking,lookup]=state(false)
  const searchId=React.useRef(0)
- const [db,set]=state({}),[errors,err]=state({}),[page,go]=state('首页'),[q,type]=state(''),[results,show]=state([]),[selected,open]=state(null),[msg,say]=state(''),[saved,save]=local('saved',[]),[notes,write]=local('notes',[]),[votes,vote]=local('votes',{}),[filter,choose]=state('全部'),[busy,spin]=state(false)
+ const [db,set]=state({}),[errors,err]=state({}),[page,go]=state('首页'),[q,type]=state(''),[results,show]=state([]),[selected,open]=state(null),[msg,say]=state(''),[saved,save]=local('saved',[]),[notes,write]=local('notes',[]),[votes]=local('votes',{}),[filter,choose]=state('全部'),[busy,spin]=state(false)
  const {pump=[],x=[],cto=[],block}=db
  const all=[...pump,...x,...cto]
  async function refresh(){
@@ -58,13 +59,14 @@ function App(){
  }
  effect(()=>{refresh();const i=setInterval(refresh,60000);const esc=e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]'))open(null)};window.addEventListener('keydown',esc);return()=>{clearInterval(i);window.removeEventListener('keydown',esc)}},[])
  effect(()=>{if(msg){const i=setTimeout(()=>say(''),2400);return()=>clearTimeout(i)}},[msg])
- function nav(p){searchId.current++;lookup(false);go(p);open(null);choose('全部');window.scrollTo(0,0)}
+ function nav(p){history.replaceState(null,'',location.pathname+(p==='MemeLeague'?'#league':''));searchId.current++;lookup(false);go(p);open(null);choose('全部');window.scrollTo(0,0)}
  effect(()=>{
    const id=new URLSearchParams(location.search).get('project')
    if(id&&/^(0x[a-fA-F0-9]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/.test(id)){
      type(id);open({id,shared:true,symbol:short(id),chain:id.startsWith('0x')?'X Layer':'Solana'})
    }
    if(location.hash==='#verify')verify(true)
+   if(location.hash==='#league')go('MemeLeague')
  },[])
  effect(()=>{document.body.style.overflow=selected||verifying?'hidden':''},[selected,verifying])
  async function search(e){
@@ -97,7 +99,7 @@ function App(){
  const watched=saved.map(s=>all.find(a=>a.id===s.id)||{...s,cap:null,volume:null})
  const list=page==='我的关注'?watched:page==='搜索结果'?results:page==='CTO Watch'?cto:filter==='X Layer'?x:filter==='Pump.fun'?pump:[...pump.slice(0,3),...x,...pump.slice(3)]
  const linked=pump.filter(a=>a.twitter?.includes('/status/'))
- const challenges=pump.filter(a=>a.complete===false)
+
  return <>
  <header><button className="brand" onClick={()=>nav('首页')}><img src="/logo.svg" alt=""/>MemeProof</button>
  <nav>{['首页','发现','MemeLeague','CTO Watch'].map(n=><button key={n} className={page===n?'active':''} onClick={()=>nav(n)}>{n==='发现'?'MemeRadar':n}</button>)}</nav>
@@ -116,7 +118,7 @@ function App(){
  {Object.entries(errors).filter(([,v])=>v).map(([k])=><p key={k}>{({archive:'核验历史',claims:'承诺采集',x:'GeckoTerminal',block:'X Layer RPC',pump:'Pump.fun',cto:'DEX Screener'})[k]} 暂不可用，已有内容可能过期。</p>)}
  {page==='发现'&&<nav>{['全部','Pump.fun','X Layer'].map(f=><button key={f} className={filter===f?'active':''} onClick={()=>choose(f)}>{f}</button>)}</nav>}
  {page==='CTO Watch'&&<p>DEX Screener 收录的 Solana 社区接管申领。申领本身不能证明链上权限已经移交。</p>}
- {page==='MemeLeague'?<><p>判断下列项目能否完成 Pump.fun 联合曲线。选择仅保存在本机，暂不计分。</p>{challenges.length===0&&<p>当前来源中暂无可参与项目。</p>}{challenges.map(a=><article className="row game" key={a.id}><button onClick={()=>open(a)}><Avatar p={a}/>{a.symbol}</button>{votes[a.id]||['能完成','不能完成'].map(v=><button className="active" key={v} onClick={()=>vote({...votes,[a.id]:v})}>{v}</button>)}</article>)}</>:grid(home?pump.slice(0,3):list)}
+ {page==='MemeLeague'?<League {...{pump,open,verify,Avatar}} legacy={votes} refreshing={busy}/>:grid(home?pump.slice(0,3):list)}
  {home&&<><div className="row title"><h2>X Layer 主网</h2>{block&&<a className="right" target="_blank" rel="noreferrer" href={'https://www.oklink.com/x-layer/block/'+block.height}><Blocks size={18}/>#{block.height} · {block.count} 笔交易 ↗</a>}</div>
  {grid(x.slice(0,3))}<p>区块时间 {time(block?.time)} · {x[0]?.directoryTime?'行情源限流，暂仅展示 GeckoTerminal 交易池目录（采集于 '+time(x[0].directoryTime)+'），市值和交易量暂缺。':'交易池数据来自 GeckoTerminal，包含非 Meme 资产。'}</p>
  <div className="row title"><h2>社区接管动态</h2><button className="right" onClick={()=>nav('CTO Watch')}>CTO Watch <ArrowRight size={18}/></button></div>
