@@ -1,3 +1,4 @@
+import { sync } from './cloud.js'
 import { auth } from './auth.js'
 import { isIP } from 'node:net'
 import { validAddress, validSignature } from './solana.js'
@@ -22,10 +23,9 @@ const routes = {
     return validAddress(id) && /^\d{1,5}$/.test(page) && !extra.length
   },
   ...Object.fromEntries(
-    ['auth', 'health', 'pump', 'x', 'block', 'cto', 'posts', 'recheck', 'signer', 'league'].map((k) => [
-      k,
-      (q) => q === '',
-    ]),
+    ['sync', 'auth', 'health', 'pump', 'x', 'block', 'cto', 'posts', 'recheck', 'signer', 'league'].map(
+      (k) => [k, (q) => q === ''],
+    ),
   ),
 }
 
@@ -38,7 +38,7 @@ export function route(method, raw) {
   const post = method === 'POST'
   if (
     post
-      ? !['recheck', 'league', 'anchor', 'auth'].includes(name)
+      ? !['recheck', 'league', 'anchor', 'auth', 'sync'].includes(name)
       : !['GET', 'HEAD'].includes(method) || name === 'recheck'
   )
     return { error: 405 }
@@ -102,7 +102,17 @@ export function apiHandler({ api, league, recheck, local = false, signer, trustC
     if (name === 'health')
       return send(200, { app: 'MemeProof', version: process.env.RENDER_GIT_COMMIT?.slice(0, 8), mode: 'web' })
     if (req.headers['sec-fetch-site'] === 'cross-site') return send(403, { error: '请从本站发起请求' })
-    if (req.method === 'POST' && Number(req.headers['content-length']) > (name === 'league' ? 512 : 12000))
+    if (
+      req.method === 'POST' &&
+      Number(req.headers['content-length']) >
+        (name === 'sync'
+          ? 1000000
+          : name === 'league'
+            ? req.headers['x-memeproof-wallet']
+              ? 2048
+              : 512
+            : 12000)
+    )
       return send(413, { error: '请求过大' })
     const costly =
       req.method === 'POST' ||
@@ -121,6 +131,7 @@ export function apiHandler({ api, league, recheck, local = false, signer, trustC
         if (name === 'archive' || (name === 'anchor' && req.method !== 'POST'))
           return send(404, { error: '请导入已下载的原件' })
       }
+      if (name === 'sync') return await sync(req, send)
       if (name === 'auth') return await auth(req, res, send)
       if (name === 'signer') return send(200, signer)
       if (name === 'league') return await league(req, res, url)

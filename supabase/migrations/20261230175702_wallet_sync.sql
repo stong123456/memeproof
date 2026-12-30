@@ -1,0 +1,12 @@
+create schema mp;
+create role mp_backend login;
+revoke all on schema mp from public,anon,authenticated;
+grant usage on schema mp to mp_backend;
+create table mp.profiles(player text primary key, saved jsonb not null default '[]', notes jsonb not null default '[]', revision integer not null default 0, updated timestamptz not null default now());
+create table mp.picks(player text not null, mint text not null, created bigint not null, pick text not null, result text, lastcheck bigint not null default 0, reason text not null default '', primary key(player,mint));
+create index mp_active on mp.picks(lastcheck) where result is null;
+alter table mp.profiles enable row level security;
+alter table mp.picks enable row level security;
+create policy backend on mp.profiles to mp_backend using(true) with check(true);
+create policy backend on mp.picks to mp_backend using(true) with check(true);
+grant select,insert,update on mp.profiles,mp.picks to mp_backend;

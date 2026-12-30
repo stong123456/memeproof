@@ -45,7 +45,7 @@ export async function sampleCurves(mints, rpc) {
   )
 }
 
-export function createLeague(db, { projects, rpc, now = Date.now }) {
+export function createLeague(db, { projects, rpc, remote, now = Date.now }) {
   db.exec(`PRAGMA busy_timeout=5000;
     CREATE TABLE IF NOT EXISTS picks(
       player TEXT NOT NULL, mint TEXT NOT NULL, created INTEGER NOT NULL,
@@ -66,10 +66,21 @@ export function createLeague(db, { projects, rpc, now = Date.now }) {
     FROM picks WHERE player=? ORDER BY created DESC,rowid DESC`)
   const findReceipts = db.prepare('SELECT pick,result FROM picks WHERE player=? AND mint=?')
   function list(player) {
-    return history.all(player).map((row) => {
+    if (remote)
+      return remote
+        .query(
+          "select pick::jsonb->>'payload' payload,pick::jsonb->>'digest' digest,result::jsonb->>'payload' result,reason from mp.picks where player=$1 order by created desc,mint",
+          [player],
+        )
+        .then((r) => format(r.rows))
+    return format(history.all(player))
+  }
+  function format(rows) {
+    return rows.map((row) => {
       const { payload, digest, result } = row
       const { symbol, mint, checked, deadline, choice, start } = JSON.parse(payload)
       return {
+        reason: row.reason,
         symbol,
         mint,
         checked,
@@ -82,7 +93,13 @@ export function createLeague(db, { projects, rpc, now = Date.now }) {
     })
   }
   function receipt(player, mint, kind) {
-    const row = findReceipts.get(player, mint)
+    if (remote)
+      return remote
+        .query('select pick,result from mp.picks where player=$1 and mint=$2', [player, mint])
+        .then((r) => verify(r.rows[0], mint, kind))
+    return verify(findReceipts.get(player, mint), mint, kind)
+  }
+  function verify(row, mint, kind) {
     if (!row || !['pick', 'result'].includes(kind) || !row[kind]) throw Error('暂未找到这份凭证')
     const r = JSON.parse(row[kind])
     const { snapshot } = inspectReceipt(r)
@@ -94,9 +111,14 @@ export function createLeague(db, { projects, rpc, now = Date.now }) {
       throw Error('记录不一致')
     return r
   }
-  async function submit(player, mint, choice) {
+  async function submit(player, mint, choice, reason = '') {
     if (typeof choice !== 'boolean' || !validAddress(mint)) throw Error('请选择一个有效的挑战')
-    if (existing.get(player, mint)) throw Error('本机已提交该项目的判断')
+    if (
+      remote
+        ? (await remote.query('select 1 from mp.picks where player=$1 and mint=$2', [player, mint])).rowCount
+        : existing.get(player, mint)
+    )
+      throw Error('已提交该项目的判断')
     const p = (await projects()).find((item) => item.id === mint && item.complete === false)
     if (!p) throw Error('该挑战已关闭，请刷新列表')
     const start = (await sampleCurves([mint], rpc)).get(mint)
@@ -114,20 +136,40 @@ export function createLeague(db, { projects, rpc, now = Date.now }) {
       choice,
       start,
     })
-    if (!insert.run(player, mint, checked, JSON.stringify(pick)).changes)
-      throw Error('本机已提交该项目的判断')
+    if (
+      !(remote
+        ? (
+            await remote.query(
+              'insert into mp.picks(player,mint,created,pick,reason) values($1,$2,$3,$4,$5) on conflict do nothing',
+              [player, mint, checked, JSON.stringify(pick), reason],
+            )
+          ).rowCount
+        : insert.run(player, mint, checked, JSON.stringify(pick)).changes)
+    )
+      throw Error('已提交该项目的判断')
     return list(player)
   }
   async function scan() {
-    const rows = pending.all()
+    const rows = remote
+      ? (
+          await remote.query(
+            'select player,mint,pick from mp.picks where result is null order by lastcheck limit 500',
+          )
+        ).rows
+      : pending.all()
     const unique = [...new Set(rows.map((r) => r.mint))].slice(0, 100)
     if (!unique.length) return
     const samples = await sampleCurves(unique, rpc)
+    if (remote)
+      await remote.query('update mp.picks set lastcheck=$1 where result is null and mint=any($2::text[])', [
+        now(),
+        unique,
+      ])
     for (const row of rows) {
       const sample = samples.get(row.mint)
       if (!sample) continue
       const checked = now()
-      touch.run(checked, row.player, row.mint)
+      if (!remote) touch.run(checked, row.player, row.mint)
       if (sample.time > checked) continue
       let saved, pick
       try {
@@ -155,7 +197,13 @@ export function createLeague(db, { projects, rpc, now = Date.now }) {
           sample,
           status,
         })
-        finish.run(JSON.stringify(result), row.player, row.mint)
+        if (remote)
+          await remote.query('update mp.picks set result=$1 where player=$2 and mint=$3 and result is null', [
+            JSON.stringify(result),
+            row.player,
+            row.mint,
+          ])
+        else finish.run(JSON.stringify(result), row.player, row.mint)
       }
     }
   }
@@ -176,16 +224,19 @@ export async function handleLeague(req, res, league, url) {
     res.end(JSON.stringify({ error }))
   }
   const token = req.headers['x-memeproof-player']?.match(/^([a-f0-9]{64})$/)?.[1]
-  const address = currentWallet(req)
-  if (req.headers['x-memeproof-wallet'] && req.headers['x-memeproof-wallet'] !== address) return fail(401, '登录状态已变化，请刷新页面')
+  const address = req.headers['x-memeproof-wallet'] ? currentWallet(req) : null
+  if (req.headers['x-memeproof-wallet'] && req.headers['x-memeproof-wallet'] !== address)
+    return fail(401, '登录状态已变化，请刷新页面')
   if (!token && !address) return fail(401, '缺少本机身份')
-  const player = createHash('sha256').update(address ? 'wallet:196:' + address : token).digest('hex')
+  const player = createHash('sha256')
+    .update(address ? 'wallet:196:' + address : token)
+    .digest('hex')
   try {
     if (req.method === 'GET') {
       const mint = url.searchParams.get('mint')
       return res.end(
         JSON.stringify(
-          mint ? league.receipt(player, mint, url.searchParams.get('kind')) : league.list(player),
+          mint ? await league.receipt(player, mint, url.searchParams.get('kind')) : await league.list(player),
         ),
       )
     }
@@ -195,19 +246,24 @@ export async function handleLeague(req, res, league, url) {
     const chunks = []
     for await (const chunk of req) {
       size += chunk.length
-      if (size > 512) return fail(413, '请求过大')
+      if (size > (address ? 2048 : 512)) return fail(413, '请求过大')
       chunks.push(chunk)
     }
     const body = JSON.parse(Buffer.concat(chunks).toString())
     if (
       !body ||
       typeof body !== 'object' ||
-      Object.keys(body).length !== 2 ||
+      Object.keys(body).some((k) => !['mint', 'choice', 'reason'].includes(k)) ||
+      ('reason' in body &&
+        (!address ||
+          typeof body.reason !== 'string' ||
+          body.reason.length > 180 ||
+          body.reason.includes('\0'))) ||
       !Object.hasOwn(body, 'choice') ||
       !Object.hasOwn(body, 'mint')
     )
       return fail(400, '仅接受项目地址和判断')
-    res.end(JSON.stringify(await league.submit(player, body.mint, body.choice)))
+    res.end(JSON.stringify(await league.submit(player, body.mint, body.choice, body.reason)))
   } catch (err) {
     const message = err instanceof SyntaxError ? '请求格式错误' : err.message
     fail(422, /^[\u4e00-\u9fff]/.test(message) ? message : '无法读取节点或判断记录，请稍后再试')

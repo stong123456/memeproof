@@ -36,8 +36,8 @@ function identity() {
   }
   return key
 }
-async function request(path = '', body) {
-  const headers = document.body.dataset.wallet ? { 'X-MemeProof-Wallet': document.body.dataset.wallet } : { 'X-MemeProof-Player': identity() }
+async function queryLeague(wallet, path = '', body) {
+  const headers = wallet ? { 'X-MemeProof-Wallet': wallet } : { 'X-MemeProof-Player': identity() }
   if (body) headers['Content-Type'] = 'application/json'
   const response = await fetch('/api/league' + path, {
     headers,
@@ -132,7 +132,7 @@ function Result({ row, reason, open, inspect, busy }) {
   )
 }
 
-export default function League({ pump, open, verify, Avatar, legacy, refreshing }) {
+export default function League({ wallet, pump, open, verify, Avatar, legacy, refreshing }) {
   const [history, setHistory] = useState(null)
   const [tab, setTab] = useState('挑战广场')
   const [picking, pick] = useState(null)
@@ -141,6 +141,7 @@ export default function League({ pump, open, verify, Avatar, legacy, refreshing 
   const [error, fail] = useState('')
   const [notice, say] = useState('')
   const [limit, more] = useState(9)
+  const request = (path, body) => queryLeague(wallet, path, body)
   const serial = useRef(0)
   const top = useRef(null)
   useEffect(() => {
@@ -173,11 +174,15 @@ export default function League({ pump, open, verify, Avatar, legacy, refreshing 
     say('')
     serial.current++
     try {
-      const rows = await request('', { mint: picking.id, choice: picking.choice })
+      const rows = await request('', {
+        mint: picking.id,
+        choice: picking.choice,
+        ...(wallet ? { reason: reason.trim() } : {}),
+      })
       const entry = rows.find((r) => r.mint === picking.id)
       setHistory(rows)
       let message = '判断已锁定，点击「判断凭证」即可下载或复验。'
-      if (reason.trim()) {
+      if (!wallet && reason.trim()) {
         try {
           localStorage.setItem('mp:reason:' + entry.digest, reason.trim())
         } catch {
@@ -239,7 +244,7 @@ export default function League({ pump, open, verify, Avatar, legacy, refreshing 
           曲线账户，服务运行时每分钟尝试采样。截止前确认完成，判「能完成」。到期时或之后仍未完成，判「不能完成」。若仅在截止后看到完成，则不计分。数据缺失时等待复查。
         </p>
         <p>
-          按提交顺序统计已结算判断，跳过待结算和证据不足的记录。判断与服务器签名保存在服务端，理由只保存在本机。钱包和游客战绩分开保存。清除站点数据会丢失游客身份，免费服务器重置也可能清空战绩，请下载凭证留存。
+          按提交顺序统计已结算判断，跳过待结算和证据不足的记录。判断与服务器签名保存在服务端，登录后理由和战绩随钱包同步。游客理由只存本机，清除站点数据会丢失游客身份。请下载凭证留存。
         </p>
       </details>
       {notice && (
@@ -300,7 +305,7 @@ export default function League({ pump, open, verify, Avatar, legacy, refreshing 
                         value={reason}
                         disabled={busy}
                         onChange={(e) => write(e.target.value)}
-                        placeholder="写下理由（选填，仅存本机）"
+                        placeholder={wallet ? '写下理由（选填，随钱包同步）' : '写下理由（选填，仅存本机）'}
                         aria-label="判断理由"
                       />
                       <small>提交后无法修改 · 按当前身份记录</small>
@@ -352,7 +357,7 @@ export default function League({ pump, open, verify, Avatar, legacy, refreshing 
                 open={open}
                 busy={busy}
                 inspect={inspect}
-                reason={loadText('mp:reason:' + row.digest)}
+                reason={row.reason || loadText('mp:reason:' + row.digest)}
               />
             ))}
           </div>
@@ -371,4 +376,3 @@ export default function League({ pump, open, verify, Avatar, legacy, refreshing 
     </div>
   )
 }
-

@@ -4,6 +4,7 @@ import { fetchJson, rpcCall } from './network.js'
 import { validAddress, mintProof } from './solana.js'
 import { inspectReceipt } from './receipt.js'
 import { signerInfo } from './seal.js'
+import { pool as accountPool } from './cloud.js'
 import { createLeague, handleLeague } from './league.js'
 import { call as solana } from './trace.js'
 import { DatabaseSync } from 'node:sqlite'
@@ -161,6 +162,7 @@ async function api(path, q, local = false) {
 const monitor = tracker(api)
 export function startApi(server, local = false) {
   const league = createLeague(new DatabaseSync('.local/league.sqlite'), {
+    remote: accountPool,
     projects: () => api('pump'),
     rpc: solana,
   })

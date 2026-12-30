@@ -1,5 +1,6 @@
 import WalletLogin from './WalletLogin.jsx'
 import { inspectReceipt, checkFingerprint } from './receipt.js'
+import { useProfile } from './Profile.jsx'
 import { loadRecords, storeText } from './storage.js'
 import { safeLink as safe, projectLink } from './links.js'
 import League from './League.jsx'
@@ -195,11 +196,19 @@ function App() {
     [results, show] = state([]),
     [selected, open] = state(null),
     [msg, say] = state(''),
-    [saved, save] = local('saved', []),
-    [notes, write] = local('notes', []),
+    [guestSaved, guestSave] = local('saved', []),
+    [guestNotes, guestWrite] = local('notes', []),
     [votes] = local('votes', {}),
     [filter, choose] = state('全部'),
     [busy, spin] = state(false)
+  const {
+    saved,
+    notes,
+    save: commit,
+    banner,
+  } = useProfile(wallet, { saved: guestSaved, notes: guestNotes, save: guestSave, write: guestWrite }, say)
+  const save = (saved) => commit({ saved })
+  const write = (notes) => commit({ notes })
   const { pump = [], x = [], cto = [], block } = db
   const all = [...pump, ...x, ...cto]
   async function refresh() {
@@ -317,19 +326,19 @@ function App() {
     return (
       <button
         aria-label={on ? '取消关注' : '关注'}
-        onClick={() => {
+        onClick={async () => {
           if (
-            !save(
+            !(await save(
               on
                 ? saved.filter((a) => a.id !== p.id)
                 : [
                     { id: p.id, symbol: p.symbol, name: p.name, chain: p.chain, url: p.url, img: p.img },
                     ...saved,
                   ],
-            )
+            ))
           )
-            return say('本机无法保存关注')
-          say(on ? '已取消关注' : '已保存到本机')
+            return
+          say(on ? '已取消关注' : wallet ? '已同步关注' : '已保存到本机')
         }}
       >
         <Star fill={on ? '#ffda10' : 'none'} />
@@ -377,7 +386,7 @@ function App() {
           : a === false
             ? '查询失败，请稍后重试。'
             : page === '我的关注'
-              ? '点项目右上角的星标，保存到本机。'
+              ? '点项目右上角的星标，添加关注。'
               : '暂无匹配数据，请检查名称或地址。'}
       </p>
     )
@@ -413,11 +422,15 @@ function App() {
             </button>
           ))}
         </nav>
-        <div className="accountbar"><button className="favorite" aria-label="我的关注" onClick={() => nav('我的关注')}>
-          <Star size={18} fill="#ffdc21" />
-          <span>我的关注 {saved.length || ''}</span>
-        </button>
-      <WalletLogin address={wallet} update={session}/></div></header>
+        <div className="accountbar">
+          <button className="favorite" aria-label="我的关注" onClick={() => nav('我的关注')}>
+            <Star size={18} fill="#ffdc21" />
+            <span>我的关注 {saved.length || ''}</span>
+          </button>
+          <WalletLogin address={wallet} update={session} />
+        </div>
+      </header>
+      {page === '我的关注' && banner}
       {home && (
         <section>
           <div className="art" />
@@ -540,7 +553,16 @@ function App() {
         <p>DEX Screener 收录的 Solana 社区接管申领。申领本身不能证明链上权限已经移交。</p>
       )}
       {page === 'MemeLeague' ? (
-        wallet===undefined ? <p>正在读取登录状态…</p> : <League key={wallet||'guest'} {...{ pump, open, verify, Avatar }} legacy={wallet?{}:votes} refreshing={busy} />
+        wallet === undefined ? (
+          <p>正在读取登录状态…</p>
+        ) : (
+          <League
+            key={wallet || 'guest'}
+            {...{ wallet, pump, open, verify, Avatar }}
+            legacy={wallet ? {} : votes}
+            refreshing={busy}
+          />
+        )
       ) : (
         grid(home ? pump.slice(0, 3) : list)
       )}
@@ -656,6 +678,7 @@ function App() {
                 {!p.id.startsWith('0x') && <Evidence verify={verify} key={'ev' + p.id} id={p.id} />}
                 <Proof key={p.id} id={p.id} />
                 <h3>个人记录</h3>
+                {banner}
                 {notes
                   .filter((n) => n.id === p.id)
                   .map((n) => (
@@ -670,13 +693,14 @@ function App() {
                   ))}
                 <form
                   className="note"
-                  onSubmit={(e) => {
+                  key={wallet || 'guest'}
+                  onSubmit={async (e) => {
                     e.preventDefault()
                     const n = Object.fromEntries(new FormData(e.target))
                     if (!safe(n.url) || !n.text.trim()) return say('请填写承诺和 HTTPS 来源')
-                    if (!write([{ ...n, id: p.id, at: Date.now() }, ...notes])) return say('本机无法保存记录')
+                    if (!(await write([{ ...n, id: p.id, at: Date.now() }, ...notes]))) return
                     e.target.reset()
-                    say('已存到本机')
+                    say(wallet ? '个人记录已同步' : '已存到本机')
                   }}
                 >
                   <input name="text" required placeholder="承诺原文" maxLength="300" />

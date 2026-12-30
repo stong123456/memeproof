@@ -63,7 +63,7 @@ export default function WalletLogin({address,update}){
  <button className="walletButton" aria-expanded={menu} disabled={busy||address===undefined} onClick={()=>toggle(!menu)}><Wallet size={17}/>{address?address.slice(0,5)+'…'+address.slice(-4):'钱包登录'}<ChevronDown size={14}/></button>
  {menu&&<div className="walletMenu">
  <b>X Layer 主网 · 196</b>
- {address?<><p>{address}</p><p>挑战战绩按钱包区分。关注与笔记仍保存在本机。</p><button onClick={logout}>退出登录</button></>:<>
+ {address?<><p>{address}</p><p>关注、个人记录和挑战战绩按钱包同步。</p><button onClick={logout}>退出登录</button></>:<>
  <p>使用一次签名登录，免费参与挑战。不会发起转账或代币授权，游客战绩单独保留。</p>
  <button disabled={busy} onClick={login}>{busy?'请在钱包中确认…':'连接钱包并签名'}</button></>}
  {err&&<p role="alert">{err}</p>}
