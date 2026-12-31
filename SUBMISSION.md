@@ -29,14 +29,23 @@
 | 02db756、ca9a6be | 地址级行情链接、生态入口与新手指南 |
 | 本次提交 | 生产签名样本、公开指标、交易找回、云端回执去重和主网比对 |
 
+## 双生态案例
+
+- [量子猫原件](public/quantum-cat.json) · [X Layer 原生案例](https://memeproof.fun/#cat)。快照区块 79926348，记录代码哈希、最小代理实现地址、供应量及池地址余额。发行区块 79260470 的[初始铸币交易](https://www.oklink.com/x-layer/tx/0x7e075e195667829b2cbd705612e800847e171f548bd0a24fe687743ec0ea3833)由外部地址调用合约触发，不能作为 MemeProof 存证交易提交。权限接口无结果，未据此认定放权。前十地址占比来自 OKX 行情页，与主网区块不是同一统计口径。
+- [Fartcoin 原件](public/mainnet.json) · [Pump.fun 跨链案例](https://memeproof.fun/#fartcoin)。保留同创建钱包的 30 个样本。
+- 两个样本独立签名、分别部署。核对 /api/stats 的 cat 与 example 两个回执字段，仅在部署成功时才有可提交的项目交易。量子猫摘要为 0xb5ad75e443b3a3c19633909f37df50b9b7d54b8c0c6b2ec8472f794ba08c4a4a。
+- 热门代币来自 [OKX Wallet 公共行情页](https://web3.okx.com/zh-hans/token/x-layer)，按样本一小时成交额排序。网页不可用时标注缓存时间或回退到独立的 24 小时池榜，不混排。
+- The native X Layer case records Quantum Cat contract state and issuance evidence. The Pump.fun case captures a Fartcoin creator history. Both use independent X Layer signatures. An underlying token transaction is not a MemeProof deployment.
+
 ## 评委复现
 
-打开[固定案例](https://memeproof.fun/#mainnet)，下载 JSON，点击「查看原件与主网复验」，使用 X Layer 196 只读验签。若已有交易，复制页面交易哈希填入复验框。无需连接钱包、开通数据库或支付费用。
+打开[固定案例](https://memeproof.fun/#mainnet)，下载 JSON，点击「X Layer 只读复验」，使用 X Layer 196 只读验签。若已有交易，复制页面交易哈希填入复验框。无需连接钱包、开通数据库或支付费用。
 
 在 Node 24.14+（24.x）下执行以下命令。最后一条为模拟，不广播交易。
 
 ~~~sh
 npm ci --ignore-scripts
+node verify.mjs public/quantum-cat.json
 node verify.mjs public/mainnet.json --offline
 node verify.mjs public/mainnet.json
 node verify.mjs public/mainnet.json --simulate

@@ -1,6 +1,7 @@
 import { pool } from './cloud.js'
 import { readFileSync } from 'node:fs'
 export const featured = JSON.parse(readFileSync(new URL('./public/mainnet.json', import.meta.url), 'utf8'))
+export const cat = JSON.parse(readFileSync(new URL('./public/quantum-cat.json', import.meta.url), 'utf8'))
 export async function stored(digest) {
   if (!pool) return null
   return (
@@ -31,5 +32,5 @@ export async function metrics(source) {
   const { rows } =
     await pool.query(`select count(distinct player)::int players,count(*)::int picks,count(*) filter(where result::jsonb->'payload' is not null and (result::jsonb->>'payload')::jsonb->>'status' in ('hit','miss'))::int scored,
  (select count(*)::int from mp.issued) issued,(select count(*)::int from mp.anchors) anchors from mp.picks`)
-  return { ...result, ...rows[0], example: await stored(featured.digest) }
+  return { ...result, ...rows[0], example: await stored(featured.digest), cat: await stored(cat.digest) }
 }

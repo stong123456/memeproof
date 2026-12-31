@@ -23,3 +23,14 @@ test('public mainnet specimen matches signed production snapshot', () => {
   assert.equal(snapshot.projects[0].mint, '9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump')
   assert.equal(snapshot.projects.length, 30)
 })
+import { cat } from './metrics.js'
+test('X Layer specimen links correct token and issuance evidence', () => {
+  const { snapshot: s, fingerprint } = inspectReceipt(cat)
+  assert.equal(fingerprint, inspectReceipt(featured).fingerprint)
+  assert.equal(s.chain, 196)
+  assert.equal(s.token, '0x1ec639bd0da5b45b63f2939fc9b9bf3c36aa98bb')
+  assert.equal(s.creation.height, 79260470)
+  assert.ok(s.pair.assets.some((a) => a.token.toLowerCase() === s.token))
+  assert.equal(s.creation.mintLog, true)
+  assert.equal(s.supply, '1000000000.0')
+})

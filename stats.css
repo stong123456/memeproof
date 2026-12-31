@@ -74,3 +74,70 @@
     font-size: 20px;
   }
 }
+.specimens {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.specimens article {
+  background: #fff;
+  scroll-margin-top: 20px;
+}
+.specimens article:first-child {
+  background: #eee8ff;
+}
+.specimens article:last-child {
+  background: #e1ffec;
+}
+.specimens details {
+  margin: 14px 0;
+}
+.specimens .check-chain {
+  background: #ffe026;
+  border: 2px solid;
+  padding: 7px 11px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.specimens code {
+  font-size: 12px;
+}
+.specimens article > small {
+  font-weight: bold;
+  letter-spacing: 1px;
+}
+.specimens article > h3 {
+  font-size: 26px !important;
+  margin: 8px 0 !important;
+  width: auto;
+}
+.specimens .anchor button {
+  background: #181818;
+  color: white;
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+.specimens .anchor a {
+  display: block;
+}
+.specimens .guide-actions {
+  gap: 12px;
+}
+.specimens form {
+  padding: 8px;
+}
+.specimens form input {
+  min-width: 120px;
+}
+@media (max-width: 850px) {
+  .specimens {
+    grid-template-columns: 1fr;
+  }
+  #mainnet {
+    padding: 12px;
+  }
+  #mainnet article {
+    padding: 13px;
+  }
+}
