@@ -526,7 +526,7 @@ function App() {
         </section>
       )}
       {home && <Heat {...{ db, errors, busy, Avatar, Chart, open, usd }} />}
-      {home && <Stats verify={verify} />}
+      {home && <Stats {...{ verify, copy, Avatar, usd }} />}
       {home && <Radar {...{ db, busy, refresh, errors, open, Avatar, verify }} />}
       {home && (
         <div className="watch">

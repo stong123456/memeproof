@@ -141,3 +141,130 @@
     padding: 13px;
   }
 }
+.library-tools,
+.library-tools > div,
+.library-tools label,
+.token-heading,
+.lib-address {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.library-tools {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 18px 0;
+}
+.library-tools label {
+  margin: 0;
+  width: min(100%, 355px);
+  background: white;
+  border: 1.5px solid;
+  border-radius: 12px;
+  padding: 0 12px;
+}
+.library-tools button {
+  font-size: 14px;
+  padding: 8px 13px;
+  border-radius: 10px;
+}
+.library-tools button[aria-pressed='true'] {
+  background: #ffe026;
+  box-shadow: inset 0 0 0 1.5px;
+}
+.specimens article.native-card {
+  background: #eee8ff;
+}
+.specimens article.pump-card {
+  background: #e1ffec;
+}
+.token-heading > div {
+  flex: 1;
+  min-width: 0;
+}
+#mainnet .token-heading h3 {
+  display: block;
+  width: auto;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-size: 25px;
+  margin: 0;
+}
+.token-heading > span {
+  border: 1px solid #166638;
+  border-radius: 18px;
+  background: #f3fff7;
+  color: #166638;
+  font-weight: bold;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.token-heading .avatar {
+  width: 54px;
+}
+.lib-address {
+  font: 13px monospace;
+  text-align: left;
+  margin: 14px 0;
+  word-break: break-all;
+}
+.lib-ticker {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr;
+  gap: 6px;
+  background: #ffffffc9;
+  border: 1.5px solid;
+  border-radius: 12px;
+  padding: 12px;
+}
+.lib-ticker small,
+.lib-meta small {
+  font-size: 12px;
+}
+.lib-ticker b {
+  font-size: clamp(14px, 1.55vw, 20px);
+}
+.lib-meta {
+  font-size: 13px;
+  margin: 9px 0;
+}
+.specimens article > details {
+  margin: 14px 0 0;
+  border-top: 1px solid #1113;
+  padding-top: 12px;
+}
+.specimens .black {
+  margin: 14px 0;
+}
+@media (max-width: 560px) {
+  .lib-ticker {
+    padding: 8px;
+    gap: 4px;
+  }
+  .lib-ticker b {
+    font-size: 13px;
+  }
+  .lib-address {
+    font-size: 12px;
+  }
+  .token-heading .avatar {
+    width: 40px;
+  }
+  .token-heading > span {
+    padding: 4px 6px;
+  }
+  .library-tools button {
+    padding: 7px 9px;
+  }
+  .library-tools label {
+    width: 100%;
+  }
+  #mainnet .token-heading h3 {
+    font-size: 21px;
+  }
+  .specimens .guide-actions {
+    font-size: 13px;
+    gap: 9px;
+  }
+}

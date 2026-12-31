@@ -7,6 +7,9 @@ const digest = /^0x[0-9a-f]{64}$/
 const address = /^0x[0-9a-f]{40}$/i
 const routes = {
   claims: (q) => !q || validAddress(q),
+  library: (q) => !q,
+  original: (q) => digest.test(q),
+  quote: (q) => digest.test(q),
   native: (q) => address.test(q),
   okx: (q) => !q,
   dna: validAddress,

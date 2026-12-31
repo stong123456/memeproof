@@ -39,7 +39,7 @@
 
 ## 评委复现
 
-打开[固定案例](https://memeproof.fun/#mainnet)，下载 JSON，点击「X Layer 只读复验」，使用 X Layer 196 只读验签。若已有交易，复制页面交易哈希填入复验框。无需连接钱包、开通数据库或支付费用。
+打开[固定案例](https://memeproof.fun/#mainnet)，下载 JSON，点击「主网复验」，使用 X Layer 196 只读验签。若已有交易，复制页面交易哈希填入复验框。无需连接钱包、开通数据库或支付费用。
 
 在 Node 24.14+（24.x）下执行以下命令。最后一条为模拟，不广播交易。
 
@@ -79,3 +79,17 @@ Download the [signed Fartcoin specimen](https://memeproof.fun/mainnet.json) and 
 | 35–50 秒 | 展示一小时判断规则和护照，说明未结算不算命中。 |
 | 50–75 秒 | 下载原件，执行本地验签、主网复验和已确认交易比对。未部署时只展示只读结果。 |
 | 75–90 秒 | 展示实时口径、免费用户路径和拟议的 API 商业模式。 |
+## 已确认的主网部署
+
+[代币存证库](https://memeproof.fun/#mainnet) 按代币地址展示公开的 X Layer 原生核验与 Pump.fun 创建钱包记录。即时价格、头像、市值和成交额来自 OKX Wallet 行情页面，独立于已签名原件。个人战绩与提醒不入库。
+
+| 样本 | X Layer 存证合约 | 部署区块 |
+| --- | --- | --- |
+| [量子猫交易](https://www.oklink.com/x-layer/tx/0x7c3097314dd41e8509b01e019cf90882cfbbf1c1856d0475fc0304991b717170) | 0x7daf1b1b2de7eea5a1bd782e23345cb2de0e01fa | 79926955 |
+| [Fartcoin 交易](https://www.oklink.com/x-layer/tx/0x758c5315cb94421b34a2b350944da15eb61984634af22fc439014ae080c6525a) | 0x18a20d593700da59681d7f860afe64a50ca82927 | 79926965 |
+
+~~~sh
+node verify.mjs public/quantum-cat.json 0x7c3097314dd41e8509b01e019cf90882cfbbf1c1856d0475fc0304991b717170
+node verify.mjs public/mainnet.json 0x758c5315cb94421b34a2b350944da15eb61984634af22fc439014ae080c6525a
+~~~
+

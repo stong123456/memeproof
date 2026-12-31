@@ -1,3 +1,5 @@
+import { browse, remember } from './library.js'
+import { cat } from './metrics.js'
 import { native } from './native.js'
 import { okxMarket } from './okx.js'
 import { metrics, stored, featured } from './metrics.js'
@@ -43,9 +45,14 @@ const gecko = 'https://api.geckoterminal.com/api/v2/networks/x-layer/'
 
 async function api(path, q, local = false) {
   if (path === 'okx') return okxMarket()
-  if (path === 'native') return readNative(q.toLowerCase())
+  if (['original', 'library', 'quote'].includes(path)) return browse(path, q)
+  if (path === 'native' || path === 'dna') {
+    const receipt = await (path === 'native' ? readNative(q.toLowerCase()) : dna(q, api, read))
+    await remember(receipt).catch(() => console.warn('公开凭证暂存失败'))
+    return receipt
+  }
   if (path === 'stats') return metrics(await monitor.get())
-  if (path === 'dna') return dna(q, api, read)
+
   if (path === 'statement' && validAddress(q)) {
     const data = await monitor.get(q)
     const snapshot = statement(data)
@@ -194,6 +201,19 @@ export function startApi(server, local = false) {
         'dna',
       ])
       .catch(() => console.warn('样本计数暂不可用'))
+  if (accountPool && process.env.RENDER_SERVICE_ID) {
+    Promise.all([remember(cat), remember(featured)]).catch(() => console.warn('案例登记失败'))
+    const clean = () =>
+      accountPool
+        .query(
+          'delete from mp.token_files f where checked<$1 and not exists(select 1 from mp.anchors a where a.digest=f.digest)',
+          [Date.now() - 7 * 86400000],
+        )
+        .catch(() => console.warn('暂存清理延迟'))
+    const timer = setInterval(clean, 3600000)
+    timer.unref()
+    server?.once('close', () => clearInterval(timer))
+  }
   const league = createLeague(new DatabaseSync('.local/league.sqlite'), {
     remote: accountPool,
     projects: () => api('pump'),

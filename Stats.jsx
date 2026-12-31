@@ -1,7 +1,7 @@
 import { NativeInfo } from './Intel.jsx'
 import React, { useEffect, useState } from 'react'
 import { BarChart3, ShieldCheck } from 'lucide-react'
-import { Anchor } from './Background.jsx'
+import { Copy, Search } from 'lucide-react'
 import { inspectReceipt, checkFingerprint } from './receipt.js'
 import { download } from './Verifier.jsx'
 import './stats.css'
@@ -16,7 +16,11 @@ const labels = {
   issued: '签名凭证',
   anchors: '主网存证',
 }
-export function Stats({ verify }) {
+export function Stats({ verify, copy, Avatar, usd }) {
+  const [files, load] = useState([]),
+    [query, search] = useState(''),
+    [chain, filter] = useState('all'),
+    [limit, more] = useState(6)
   const [data, set] = useState(null),
     [error, fail] = useState('')
   async function refresh() {
@@ -24,6 +28,12 @@ export function Stats({ verify }) {
       const r = await fetch('/api/stats', { cache: 'no-store', signal: AbortSignal.timeout(12000) })
       const a = await r.json()
       if (!r.ok || a.digest !== fartDigest) throw Error()
+      const list = await fetch('/api/library', {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(12000),
+      }).then((r) => r.json())
+      if (!Array.isArray(list)) throw Error()
+      load(list)
       set(a)
       fail('')
     } catch {
@@ -33,11 +43,22 @@ export function Stats({ verify }) {
   useEffect(() => {
     refresh()
     const timer = setInterval(refresh, 60000)
-    if (['#stats', '#mainnet', '#cat', '#fartcoin'].includes(location.hash))
+    if (['#stats', '#mainnet'].includes(location.hash))
       document.querySelector(location.hash)?.scrollIntoView()
     return () => clearInterval(timer)
   }, [])
 
+  const term = query.trim().toLowerCase()
+  const matches = files.filter(
+    (m) =>
+      (chain === 'all' || chain === m.kind) &&
+      [m.symbol, m.token, m.addr, m.txid, m.digest].some((v) => v?.toLowerCase().includes(term)),
+  )
+  const ready = files.length > 0
+  useEffect(() => {
+    if (ready && ['#cat', '#fartcoin'].includes(location.hash))
+      document.querySelector(location.hash)?.scrollIntoView()
+  }, [ready])
   return (
     <div id="stats">
       <div className="row title">
@@ -72,47 +93,111 @@ export function Stats({ verify }) {
         <div className="row title">
           <h2>
             <ShieldCheck />
-            双生态主网存证
+            代币存证库
           </h2>
+          <b>
+            {new Set(files.map((f) => f.token)).size} 个代币 · {files.length} 份记录
+          </b>
         </div>
-        <p>两份独立快照，均在 X Layer 主网复验。签名只证明记录完整性。只有核对到部署交易后才显示已确认。</p>
+        <p>集中查看公开代币凭证。行情来自 OKX Wallet，独立于签名快照。已确认仅代表存证合约通过核验。</p>
+        <div className="library-tools">
+          <div>
+            {[
+              ['all', '全部'],
+              ['native', 'X Layer'],
+              ['dna', 'Pump.fun'],
+            ].map(([k, t]) => (
+              <button
+                key={k}
+                aria-pressed={k === chain}
+                onClick={() => {
+                  filter(k)
+                  more(6)
+                }}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+          <label>
+            <Search size={16} />
+            <input
+              type="search"
+              value={query}
+              placeholder="搜索名称、代币地址或交易哈希"
+              aria-label="搜索存证"
+              onChange={(e) => {
+                search(e.target.value)
+                more(6)
+              }}
+            />
+          </label>
+        </div>
+        {!matches.length && <p>{ready ? '没有匹配的存证' : error || '正在读取存证…'}</p>}
         <div className="specimens">
-          <Specimen
-            name="cat"
-            path="/quantum-cat.json"
-            digest="0xb5ad75e443b3a3c19633909f37df50b9b7d54b8c0c6b2ec8472f794ba08c4a4a"
-            tx={data?.cat}
-            {...{ data, error, refresh, verify }}
-          />
-          <Specimen
-            name="fartcoin"
-            path="/mainnet.json"
-            digest={fartDigest}
-            tx={data?.example}
-            {...{ data, error, refresh, verify }}
-          />
+          {matches.slice(0, limit).map((m) => (
+            <Specimen key={m.digest} {...{ m, verify, copy, Avatar, usd, time: data?.time }} />
+          ))}
         </div>
+        {matches.length > limit && (
+          <button className="heat-more" onClick={() => more(limit + 6)}>
+            查看更多 ↓
+          </button>
+        )}
       </div>
     </div>
   )
 }
-function Specimen({ name, path, digest, tx, data, error, refresh, verify }) {
+function Specimen({ m, verify, copy, Avatar, usd, time }) {
+  const { digest, token, symbol, kind } = m
+  const cat = kind === 'native',
+    tx = m.addr ? m : null
+  const name =
+    digest === fartDigest
+      ? 'fartcoin'
+      : digest === '0xb5ad75e443b3a3c19633909f37df50b9b7d54b8c0c6b2ec8472f794ba08c4a4a'
+        ? 'cat'
+        : digest
   const [receipt, save] = useState(null),
     [problem, warn] = useState(''),
-    [network, show] = useState('')
+    [network, show] = useState(''),
+    [quote, update] = useState({})
   useEffect(() => {
-    fetch(path)
+    let ok = true
+    fetch('/api/original?q=' + digest)
       .then((r) => r.json())
       .then((file) => {
-        const { fingerprint } = inspectReceipt(file)
+        const { fingerprint, snapshot } = inspectReceipt(file)
         checkFingerprint(fingerprint, '0x1717cb40ad17c5243d66c37a9ccf2f11198500a50d5f07c59df4d19ccd7594a9')
-        if (file.digest !== digest) throw Error()
-        save(file)
+        if (
+          file.digest !== digest ||
+          snapshot.kind !== kind ||
+          (cat ? snapshot.token : snapshot.mint) !== token
+        )
+          throw Error()
+        if (ok) save(file)
       })
-      .catch(() => warn('原件未能通过校验，请重新加载。'))
-  }, [digest, path])
-  const cat = name === 'cat'
+      .catch(() => warn('凭证校验失败'))
+    return () => {
+      ok = false
+    }
+  }, [digest])
+  useEffect(() => {
+    let ok = true
+    fetch('/api/quote?q=' + digest)
+      .then((r) => r.json())
+      .then((q) => {
+        if (ok) update(q)
+      })
+      .catch(() => {
+        if (ok) update({})
+      })
+    return () => {
+      ok = false
+    }
+  }, [digest, time])
   const s = receipt && JSON.parse(receipt.payload)
+  const link = cat ? 'https://web3.okx.com/zh-hans/token/x-layer/' + token : 'https://pump.fun/coin/' + token
   async function recheck() {
     show('复验中…')
     try {
@@ -129,111 +214,99 @@ function Specimen({ name, path, digest, tx, data, error, refresh, verify }) {
       show('复验未通过或节点暂不可用，请重试')
     }
   }
+
   return (
-    <article id={name}>
-      <small>{cat ? '01  /  X LAYER · 原生资产' : '02  /  PUMP.FUN · 跨链履历'}</small>
-      <h3>{cat ? '量子猫' : 'Fartcoin'}</h3>
-      <p>
-        {cat
-          ? '核查合约代码、初始铸币和 WOKB 池余额。交易发起人不一定是当前控制人。'
-          : '核对同一创建钱包的 30 个项目。同名代币可能对应不同地址，请以完整地址为准。'}
-      </p>
-      <a
-        href={
-          cat
-            ? 'https://web3.okx.com/zh-hans/token/x-layer/0x1ec639bd0da5b45b63f2939fc9b9bf3c36aa98bb'
-            : 'https://pump.fun/coin/9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump'
-        }
-        target="_blank"
-        rel="noreferrer"
-      >
-        {cat ? 'OKX Wallet' : 'Pump.fun'} · 查看行情 ↗
-      </a>
-      {s && (
-        <details>
-          <summary>展开快照 · {new Date(s.checked).toLocaleString('zh-CN')}</summary>
-          {cat ? (
-            <NativeInfo s={s} />
-          ) : (
-            <>
-              <p>创建钱包 {s.creator}</p>
-              {s.projects.map((p) => (
-                <a key={p.mint} href={'https://pump.fun/coin/' + p.mint} target="_blank" rel="noreferrer">
-                  {p.symbol} · {p.mint.slice(0, 6)}…{p.mint.slice(-6)} ↗
-                </a>
-              ))}
-            </>
-          )}
-        </details>
-      )}
-      {receipt && (
-        <>
-          <button className="check-chain" disabled={network === '复验中…'} onClick={recheck}>
-            X Layer 只读复验 ↗
-          </button>
-          <p role="status">{network}</p>
-        </>
-      )}
-      <p>快照摘要</p>
-      <code>{digest}</code>
-      <p>{problem || (!receipt ? '正在验证签名…' : 'ML-DSA-65 签名及公钥指纹已在本机核对')}</p>
-      {receipt && (
-        <div className="guide-actions">
-          <button className="black" onClick={() => verify(receipt)}>
-            查看原件
-          </button>
-          <button onClick={() => download(receipt)}>下载 JSON ↓</button>
-        </div>
-      )}
-      {tx ? (
+    <article id={name} className={cat ? 'native-card' : 'pump-card'}>
+      <div className="token-heading">
+        <Avatar p={{ id: token, symbol, img: quote.img }} />
         <div>
-          <p>已确认 · 区块 #{tx.block}</p>
+          <small>{cat ? 'X Layer · 原生资产' : 'Pump.fun · Solana'}</small>
+          <h3>{symbol}</h3>
+        </div>
+        <span>{tx ? '✓ 已确认' : '回执待核对'}</span>
+      </div>
+      <button className="lib-address" onClick={() => copy(token)} title="复制代币地址">
+        <span>
+          {cat ? '代币合约' : 'Mint'} · {token}
+        </span>
+        <Copy size={14} />
+      </button>
+      <div className="lib-ticker">
+        <div>
+          <small>价格</small>
+          <b>
+            {quote.price > 0
+              ? '$' +
+                Number(quote.price.toPrecision(5)).toLocaleString('en-US', { maximumSignificantDigits: 5 })
+              : '—'}
+          </b>
+        </div>
+        <div>
+          <small>市值</small>
+          <b>{usd(quote.cap)}</b>
+        </div>
+        <div>
+          <small>24h 成交额</small>
+          <b>{usd(quote.volume)}</b>
+        </div>
+      </div>
+      <div className="row lib-meta">
+        <small>{quote.at ? '行情采集 ' + new Date(quote.at).toLocaleTimeString('zh-CN') : '行情暂缺'}</small>
+        <a href={link} target="_blank" rel="noreferrer">
+          看 K 线 ↗
+        </a>
+      </div>
+      <p>
+        {tx ? 'X Layer · 区块 #' + tx.block : '尚无确认回执'} ·{' '}
+        {problem || (receipt ? 'ML-DSA-65 验签通过' : '校验中…')}
+      </p>
+      <div className="guide-actions">
+        <button className="check-chain" disabled={!receipt || network === '复验中…'} onClick={recheck}>
+          主网复验
+        </button>
+        {tx && (
           <a href={'https://www.oklink.com/x-layer/tx/' + tx.txid} target="_blank" rel="noreferrer">
             查看交易 ↗
           </a>
-          <code>{tx.txid}</code>
-          <p>合约地址</p>
-          <code>{tx.addr}</code>
-        </div>
-      ) : receipt && data && !error ? (
-        <>
-          <p>尚未登记主网回执。评委可直接复验，无需重复部署。</p>
-          <details open={location.hash === '#' + name}>
-            <summary>部署或找回主网回执</summary>
-            <Anchor receipt={receipt} pin={() => {}} onConfirmed={refresh} />
-            <Recover refresh={refresh} receipt={receipt} />
+        )}
+        {receipt && <button onClick={() => download(receipt)}>下载 JSON ↓</button>}
+      </div>
+      {network && <p role="status">{network}</p>}
+      <details>
+        <summary>存证详情与原件</summary>
+        {tx && (
+          <>
+            <p>存证合约（与代币地址不同）</p>
+            <code>{tx.addr}</code>
+            <p>部署交易</p>
+            <code>{tx.txid}</code>
+          </>
+        )}
+        <p>签名快照摘要</p>
+        <code>{digest}</code>
+        {receipt && (
+          <button className="black" onClick={() => verify(receipt)}>
+            查看原件
+          </button>
+        )}
+        {s && (
+          <details>
+            <summary>展开快照 · {new Date(s.checked).toLocaleString('zh-CN')}</summary>
+            {cat ? (
+              <NativeInfo s={s} />
+            ) : (
+              <>
+                <p>创建钱包 {s.creator}</p>
+                {s.projects.map((p) => (
+                  <a key={p.mint} href={'https://pump.fun/coin/' + p.mint} target="_blank" rel="noreferrer">
+                    {p.symbol} · {p.mint.slice(0, 6)}…{p.mint.slice(-6)} ↗
+                  </a>
+                ))}
+              </>
+            )}
           </details>
-        </>
-      ) : null}
+        )}
+      </details>
     </article>
-  )
-}
-function Recover({ refresh, receipt }) {
-  const [message, say] = useState('')
-  return (
-    <form
-      onSubmit={async (e) => {
-        e.preventDefault()
-        const txid = e.currentTarget.elements.hash.value.trim()
-        if (!/^0x[\da-f]{64}$/i.test(txid)) return say('请填写有效的交易哈希')
-        say('核对中…')
-        try {
-          const { publicKey, signature, digest } = receipt
-          const a = await fetch('/api/anchor', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ digest, publicKey, signature, txid }),
-          }).then((r) => r.json())
-          if (a.addr) await refresh()
-          say(a.pending ? '待确认，请稍后复查' : a.error || '已核对')
-        } catch {
-          say('核对失败，请稍后重试')
-        }
-      }}
-    >
-      <input name="hash" placeholder="已有部署交易？粘贴交易哈希" aria-label="部署交易哈希" />
-      <button className="black">核对</button>
-      <span role="status">{message}</span>
-    </form>
   )
 }
