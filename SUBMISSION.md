@@ -4,7 +4,7 @@
 
 ## 作品简介
 
-当项目简介写着“75% 的供应量已锁仓”，普通玩家如何区分声明和事实？MemeProof 按代币地址保留声明、创建钱包、可核对的交易和判断结果。用户可以在网页改动前下载签名原件，事后独立验证内容。参赛样本 HURRICANE 的锁仓比例仍待核实，缺少锁仓地址、数量基准和解锁时间。采集服务签名不代表发行人背书。
+当项目简介写着“75% 的供应量已锁仓”，普通玩家如何区分声明和事实？MemeProof 按代币地址保留声明、创建钱包、可核对的交易和判断结果。用户可以在网页改动前下载签名原件，事后独立验证内容。主网样本为 Fartcoin 的同钱包项目快照，收录 30 个地址，可对比同名代币。另保留[旧版锁仓声明样本](public/hurricane.json)供复验。采集服务签名不代表发行人背书。
 
 ## 团队与受众
 
@@ -42,10 +42,10 @@ node verify.mjs public/mainnet.json
 node verify.mjs public/mainnet.json --simulate
 ~~~
 
-- 代币 [HURRICANE](https://pump.fun/coin/HJLUGXbs3Y6HjVdhSicnMbyic5248HVktoofcZewpump)
-- 原文载荷 SHA-256 为 `0xa34b47138196e0d2541d2dedd458e5df32258711b302d3001ab24d5d22de07d8`
+- 代币 [Fartcoin](https://pump.fun/coin/9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump)
+- 原文载荷 SHA-256 为 `0x2d92886975630f0563cefd4be7d9236c19138b950fa38dd9dd8fa757a5212e5f`
 - 生产公钥 SHA-256 为 `0x1717cb40ad17c5243d66c37a9ccf2f11198500a50d5f07c59df4d19ccd7594a9`
-- 一次主网只读核验高度为 79887463。复验时高度会更新。
+- 一次主网只读核验高度为 79924641。复验时高度会更新。
 - [公开回执数据](https://memeproof.fun/api/stats) 中的 example.txid 和 example.addr 为对应部署交易和合约。字段缺失代表尚未登记，不能将预编译地址、样本摘要或模拟当作项目交易提交。
 - 取得交易后运行 `node verify.mjs public/mainnet.json 0x实际交易哈希`，比对创建输入、交易状态、规范区块、零转账金额及合约运行代码。合约构造阶段调用预编译，交易输入包含签名和公钥，运行代码保存摘要和公钥哈希。原文需独立保存。
 
@@ -59,13 +59,13 @@ MemeProof helps meme traders and community researchers check what a project prom
 
 Stone is the solo builder. Individual checks are free. Metered evidence APIs for wallets and community alerts are proposed revenue channels. Revenue and external adoption are unproven.
 
-Download the [signed specimen](https://memeproof.fun/mainnet.json) and follow the commands above. ML-DSA-65 verification runs on X Layer mainnet. A confirmed deployment binds the digest to a public key hash. Check the [live receipt](https://memeproof.fun/#mainnet) before citing any contract. Read-only verification and gas simulation do not create onchain records.
+Download the [signed Fartcoin specimen](https://memeproof.fun/mainnet.json) and follow the commands above. ML-DSA-65 verification runs on X Layer mainnet. A confirmed deployment binds the digest to a public key hash. Check the [live receipt](https://memeproof.fun/#mainnet) before citing any contract. Read-only verification and gas simulation do not create onchain records.
 
 ## 90 秒演示分镜
 
 | 时间 | 画面与解说 |
 | --- | --- |
-| 0–15 秒 | 展示 HURRICANE 原话。项目说锁了 75%，哪一笔交易能证明？ |
+| 0–15 秒 | 打开热度榜，展示 Fartcoin 同名项目，如何核对具体地址？ |
 | 15–35 秒 | 查创建钱包和核验依据。标明待核实，展示星标关注和变化提醒。 |
 | 35–50 秒 | 展示一小时判断规则和护照，说明未结算不算命中。 |
 | 50–75 秒 | 下载原件，执行本地验签、主网复验和已确认交易比对。未部署时只展示只读结果。 |

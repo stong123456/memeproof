@@ -20,5 +20,6 @@ test('public mainnet specimen matches signed production snapshot', () => {
   const { snapshot, fingerprint } = inspectReceipt(featured)
   assert.equal(fingerprint, '0x1717cb40ad17c5243d66c37a9ccf2f11198500a50d5f07c59df4d19ccd7594a9')
   assert.equal(snapshot.kind, 'dna')
-  assert.equal(snapshot.projects[0].claims[0].status, '待核实')
+  assert.equal(snapshot.projects[0].mint, '9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump')
+  assert.equal(snapshot.projects.length, 30)
 })

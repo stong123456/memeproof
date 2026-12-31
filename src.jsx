@@ -1,6 +1,7 @@
 import { imageSources } from './images.js'
 import { Explore, PumpGuide, Ecosystem } from './Guide.jsx'
 import { Stats } from './Stats.jsx'
+import { Heat } from './Heat.jsx'
 import WalletLogin from './WalletLogin.jsx'
 import { inspectReceipt, checkFingerprint } from './receipt.js'
 import { Alerts, DNA } from './Intel.jsx'
@@ -517,6 +518,7 @@ function App() {
           </div>
         </section>
       )}
+      {home && <Heat {...{ db, errors, busy, Avatar, Chart, open, usd }} />}
       {home && <Stats verify={verify} />}
       {home && <Radar {...{ db, busy, refresh, errors, open, Avatar, verify }} />}
       {home && (

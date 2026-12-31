@@ -129,16 +129,16 @@ async function api(path, q, local = false) {
         .filter((t) => t.type === 'token' && t.attributes?.address)
         .map((t) => [t.attributes.address.toLowerCase(), t.attributes.image_url]),
     )
-    return [
-      ...new Map(
-        a.data
-          .map((x) => pool(x, images))
-          .filter(Boolean)
-          .filter((x) => !q || x.id.toLowerCase() === q.toLowerCase())
-          .reverse()
-          .map((x) => [x.id, x]),
-      ).values(),
-    ].reverse()
+    const selected = new Map()
+    for (const item of a.data) {
+      const row = pool(item, images)
+      if (!row) continue
+      const key = row.id.toLowerCase()
+      if (q && key !== q.toLowerCase()) continue
+      const prev = selected.get(key)
+      if (!prev || (row.volume ?? -1) > (prev.volume ?? -1)) selected.set(key, row)
+    }
+    return [...selected.values()]
   }
   if (path === 'cto') {
     const a = (await read(dex + 'community-takeovers/latest/v1'))

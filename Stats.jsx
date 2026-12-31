@@ -4,7 +4,7 @@ import { Anchor } from './Background.jsx'
 import { inspectReceipt, checkFingerprint } from './receipt.js'
 import { download } from './Verifier.jsx'
 import './stats.css'
-const digest = '0xa34b47138196e0d2541d2dedd458e5df32258711b302d3001ab24d5d22de07d8'
+const digest = '0x2d92886975630f0563cefd4be7d9236c19138b950fa38dd9dd8fa757a5212e5f'
 const labels = {
   projects: '收录项目',
   claims: '承诺条目',
@@ -82,8 +82,19 @@ export function Stats({ verify }) {
         <h3>
           <ShieldCheck /> X Layer 主网存证
         </h3>
-        <b>Developer DNA · HURRICANE</b>
-        <p>项目简介声称锁仓 75%，目前待核实。存证可核对这份记录是否被改动，无法证明锁仓属实。</p>
+        <b>Developer DNA · Fartcoin</b>
+        <p>
+          这份快照收录 Fartcoin 和同一创建钱包下的另外 29
+          个项目。相同名称可能对应不同代币，请核对完整地址。存证仅验证快照完整性。
+        </p>
+        <a
+          href="https://pump.fun/coin/9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Pump.fun · Fartcoin ↗
+        </a>
+        <p>快照摘要</p>
         <code>{digest}</code>
         <p>{problem || (!receipt ? '正在验证签名…' : 'ML-DSA-65 签名及公钥指纹已在本机核对')}</p>
         {receipt && (
