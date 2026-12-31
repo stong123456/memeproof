@@ -21,7 +21,15 @@ const from = '0x' + 'a'.repeat(40)
 const txid = '0x' + 'b'.repeat(64)
 const mint = JSON.parse(example.payload).mint
 
-function wallet({ chains = ['0xc4', '0xc4'], output = record, accounts = [from] } = {}) {
+function wallet({
+  chains = ['0xc4', '0xc4'],
+  output = record,
+  accounts = [from],
+  balance = '0x10000000000000',
+  gas = '0x40000',
+  price = '0x1312d01',
+  current = accounts,
+} = {}) {
   const calls = []
   return {
     calls,
@@ -29,6 +37,11 @@ function wallet({ chains = ['0xc4', '0xc4'], output = record, accounts = [from] 
       calls.push({ method, params })
       if (method === 'eth_chainId') return chains.shift()
       if (method === 'eth_requestAccounts') return accounts
+      if (method === 'eth_getBalance') return balance
+      if (method === 'eth_getBlockByNumber') return { baseFeePerGas: '0x1312d00', gasLimit: '0x1c9c380' }
+      if (method === 'eth_gasPrice') return price
+      if (method === 'eth_estimateGas') return gas
+      if (method === 'eth_accounts') return current
       if (method === 'eth_call') return output
       if (method === 'eth_sendTransaction') return txid
       assert.fail('Unexpected wallet method')
@@ -40,7 +53,17 @@ test('wallet uses only locally reconstructed creation data with zero transfer', 
   assert.equal(await requestDeployment(w, example, { ...simulation, to: from, value: '1' }), txid)
   assert.deepEqual(w.calls.at(-1), {
     method: 'eth_sendTransaction',
-    params: [{ from, chainId: '0xc4', data, value: '0x0' }],
+    params: [
+      {
+        from,
+        chainId: '0xc4',
+        data,
+        value: '0x0',
+        gas: '0x40000',
+        maxFeePerGas: '0x1312d01',
+        maxPriorityFeePerGas: '0x1',
+      },
+    ],
   })
 })
 test('wallet rejects inconsistent data, switched chain, wrong pin or failed simulation before sending', async () => {
@@ -51,6 +74,12 @@ test('wallet rejects inconsistent data, switched chain, wrong pin or failed simu
     [{ chains: ['0xc4', '0x1'] }],
     [{ output: '0x' }],
     [{ accounts: [] }],
+    [{ current: [] }],
+    [{ gas: '0x0' }],
+    [{ gas: '0xffffffffff' }],
+    [{ gas: 'bad' }],
+    [{ balance: '0x0' }],
+    [{ balance: '0x1' }],
   ]) {
     const w = wallet(opts)
     await assert.rejects(requestDeployment(w, example, sim || simulation, pin))
@@ -178,7 +207,12 @@ test('archive and monitor access require explicit local mode and a loopback conn
     })
     async function request(method, url) {
       const req = { method, url, headers: { 'cf-connecting-ip': '127.0.0.1' }, socket: { remoteAddress } }
-      const res = { setHeader() {}, end(data) { this.data = JSON.parse(data) } }
+      const res = {
+        setHeader() {},
+        end(data) {
+          this.data = JSON.parse(data)
+        },
+      }
       await handle(req, res)
       return res
     }
@@ -188,5 +222,18 @@ test('archive and monitor access require explicit local mode and a loopback conn
     }
     assert.equal((await request('GET', '/report?q=' + mint)).data.useLocal, allowed)
     assert.equal((await request('POST', '/anchor')).data.portable, true)
+  }
+})
+test('wallet uses live estimates without fixed gas, markups or static fee caps', async () => {
+  for (const [gas, price] of [
+    ['0x41001', '0x1312d11'],
+    ['0x84002', '0x1322d01'],
+  ]) {
+    const w = wallet({ gas, price })
+    await requestDeployment(w, example, simulation)
+    const [sent] = w.calls.at(-1).params
+    assert.equal(sent.gas, gas)
+    assert.equal(sent.maxFeePerGas, price)
+    assert.equal(BigInt(sent.maxPriorityFeePerGas), BigInt(price) - 0x1312d00n)
   }
 })

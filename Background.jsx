@@ -166,7 +166,7 @@ export function Anchor({ receipt, pin, onConfirmed }) {
         throw Error('无有效部署回执')
       if (result.data) checkedDeployment(receipt, result, trusted)
       set(result)
-      if(result.addr)onConfirmed?.()
+      if (result.addr) onConfirmed?.()
     } catch (e) {
       say(e.message)
     } finally {
@@ -194,7 +194,8 @@ export function Anchor({ receipt, pin, onConfirmed }) {
     say('')
     try {
       const w = window.okxwallet?.ethereum || window.okxwallet || window.ethereum
-      const hash = await requestDeployment(w, receipt, a, trusted)
+      const hash = await requestDeployment(w, receipt, a, trusted, say)
+      say('')
       save(hash)
       set({ pending: true, txid: hash })
       if (!storeText(key, hash)) window.prompt('本机未能保存交易，请复制并保管哈希', hash)
@@ -224,14 +225,14 @@ export function Anchor({ receipt, pin, onConfirmed }) {
           </p>
           {a?.data && !tx ? (
             <>
-              <p>模拟通过 · 预计 {a.estimate} OKB，实际以钱包为准</p>
+              <p>主网模拟通过 · 预计执行费 {a.estimate} OKB。确认前将按当前账户复算并检查 OKB 余额。</p>
               <p>
                 网络 X Layer · 链 ID 196 · 转账 0 OKB
                 <br />
                 公开摘要 <code>{receipt.digest}</code>
               </p>
               <button disabled={busy} onClick={send}>
-                在钱包中确认部署
+                检查费用并打开钱包
               </button>
             </>
           ) : (
