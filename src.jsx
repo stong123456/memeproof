@@ -1,3 +1,4 @@
+import { discoverable } from './rank.js'
 import { imageSources } from './images.js'
 import { Explore, PumpGuide, Ecosystem } from './Guide.jsx'
 import { Native } from './Intel.jsx'
@@ -443,6 +444,7 @@ function App() {
   const home = page === '首页',
     p = selected?.shared ? all.find((a) => a.id === selected.id) || selected : selected
   const watched = saved.map((s) => all.find((a) => a.id === s.id) || { ...s, cap: null, volume: null })
+  const activeX = x.filter(discoverable), activePump = pump.filter(discoverable)
   const list =
     page === '我的关注'
       ? watched
@@ -451,10 +453,10 @@ function App() {
         : page === 'CTO Watch'
           ? cto
           : filter === 'X Layer'
-            ? x
+            ? activeX
             : filter === 'Pump.fun'
-              ? pump
-              : [...pump.slice(0, 3), ...x, ...pump.slice(3)]
+              ? activePump
+              : [...activePump.slice(0, 3), ...activeX, ...activePump.slice(3)]
   const linked = pump.filter((a) => a.twitter?.includes('/status/'))
 
   return (

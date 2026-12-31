@@ -16,3 +16,8 @@ test('rank keeps distinct mints, selects largest pool and excludes stale or miss
   )
   assert.equal(rank(Array.from({ length: 20 }, (_, i) => ({ id: String(i), volume: i }))).length, 10)
 })
+test('discovery excludes base assets but retains memes quoted in stablecoins', () => {
+  const coins = ['USDC', ' usdG ', 'USD₮0', 'xETH', 'xBTC', 'xSOL', 'wQQQx', 'wSPCXx', '量子猫', 'USDCAT']
+  const rows = coins.map((symbol, i) => ({ id: String(i), symbol, name: symbol + ' / USDC', volume: 100 - i }))
+  assert.deepEqual(rank(rows).map(p => p.symbol), ['量子猫', 'USDCAT'])
+})
