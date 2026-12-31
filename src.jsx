@@ -623,7 +623,7 @@ function App() {
           />
         )
       ) : (
-        grid(home ? pump.slice(0, 3) : list)
+        grid(home ? activePump.slice(0, 3) : list)
       )}
       {home && (
         <>
@@ -640,7 +640,7 @@ function App() {
               </a>
             )}
           </div>
-          {grid(x.slice(0, 3))}
+          {grid(activeX.slice(0, 3))}
           <p>
             区块时间 {time(block?.time)} ·{' '}
             {x[0]?.directoryTime
