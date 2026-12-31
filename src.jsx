@@ -1,5 +1,6 @@
 import { imageSources } from './images.js'
 import { Explore, PumpGuide, Ecosystem } from './Guide.jsx'
+import { Native } from './Intel.jsx'
 import { Stats } from './Stats.jsx'
 import { Heat } from './Heat.jsx'
 import WalletLogin from './WalletLogin.jsx'
@@ -249,11 +250,16 @@ function App() {
   const save = (saved) => commit({ saved })
   const write = (notes) => commit({ notes })
   const { pump = [], x = [], cto = [], block } = db
-  const all = [...pump, ...x, ...cto]
+  const all = [
+    ...pump,
+    ...x,
+    ...(db.okx?.rows || []).filter((t) => !x.some((a) => a.id.toLowerCase() === t.id)),
+    ...cto,
+  ]
   async function refresh() {
     spin(true)
     await Promise.all(
-      ['pump', 'x', 'cto', 'block', 'claims', 'archive'].map(async (k) => {
+      ['pump', 'x', 'okx', 'cto', 'block', 'claims', 'archive'].map(async (k) => {
         try {
           const v = await get(k)
           set((a) => ({ ...a, [k]: v }))
@@ -405,7 +411,8 @@ function App() {
             市值<b>{usd(p.cap)}</b>
           </div>
           <div>
-            24h 交易量<b>{usd(p.volume)}</b>
+            {p.volume == null && p.volume1h != null ? '1h 交易量' : '24h 交易量'}
+            <b>{usd(p.volume ?? p.volume1h)}</b>
           </div>
         </div>
         <div className="row bottom chart-row">
@@ -581,6 +588,7 @@ function App() {
                 archive: '核验历史',
                 claims: '承诺采集',
                 x: 'GeckoTerminal',
+                okx: 'OKX X Layer 热榜',
                 block: 'X Layer RPC',
                 pump: 'Pump.fun',
                 cto: 'DEX Screener',
@@ -687,7 +695,8 @@ function App() {
                     市值<b>{usd(p.cap)}</b>
                   </div>
                   <div>
-                    24h 交易量<b>{usd(p.volume)}</b>
+                    {p.volume == null && p.volume1h != null ? '1h 交易量' : '24h 交易量'}
+                    <b>{usd(p.volume ?? p.volume1h)}</b>
                   </div>
                 </div>
                 {p.claim && <p>社区申领时间 {time(p.claim)} · 权限移交待核实</p>}
@@ -732,7 +741,11 @@ function App() {
                 )}{' '}
                 {!p.id.startsWith('0x') && <Evidence verify={verify} key={'ev' + p.id} id={p.id} />}
                 {!p.id.startsWith('0x') && <DNA key={'dna' + p.id} id={p.id} verify={verify} />}
-                <Proof key={p.id} id={p.id} />
+                {p.id.startsWith('0x') ? (
+                  <Native key={p.id} id={p.id} verify={verify} />
+                ) : (
+                  <Proof key={p.id} id={p.id} />
+                )}
                 <h3>个人记录</h3>
                 {banner}
                 {notes

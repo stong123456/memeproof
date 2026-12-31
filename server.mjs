@@ -13,7 +13,7 @@ const server = createServer(
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()')
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; img-src 'self' https://gateway.pinata.cloud https://coin-images.coingecko.com https://ipfs.io https://cdn.dexscreener.com data:; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+      "default-src 'self'; img-src 'self' https://web3.okx.com https://gateway.pinata.cloud https://coin-images.coingecko.com https://ipfs.io https://cdn.dexscreener.com data:; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
     )
     const path = req.url.split('?')[0]
     if (path.startsWith('/api/')) {

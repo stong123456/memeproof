@@ -1,3 +1,5 @@
+import { native } from './native.js'
+import { okxMarket } from './okx.js'
 import { metrics, stored, featured } from './metrics.js'
 import { dna, personal, sweep } from './intelligence.js'
 import { pumpCoin, pool, pair, takeover } from './providers.js'
@@ -40,6 +42,8 @@ const dex = 'https://api.dexscreener.com/'
 const gecko = 'https://api.geckoterminal.com/api/v2/networks/x-layer/'
 
 async function api(path, q, local = false) {
+  if (path === 'okx') return okxMarket()
+  if (path === 'native') return readNative(q.toLowerCase())
   if (path === 'stats') return metrics(await monitor.get())
   if (path === 'dna') return dna(q, api, read)
   if (path === 'statement' && validAddress(q)) {
@@ -168,6 +172,18 @@ async function api(path, q, local = false) {
     return [...new Map(rows.reverse().map((x) => [x.id, x])).values()].reverse()
   }
   throw Error('请输入有效地址或名称')
+}
+const nativeCache = new Map()
+function readNative(id) {
+  const old = nativeCache.get(id)
+  if (old?.until > Date.now()) return old.task
+  if (nativeCache.size >= 64) nativeCache.delete(nativeCache.keys().next().value)
+  const task = native(id, rpc, api).catch((e) => {
+    nativeCache.delete(id)
+    throw e
+  })
+  nativeCache.set(id, { task, until: Date.now() + 60000 })
+  return task
 }
 const monitor = tracker(api)
 export function startApi(server, local = false) {

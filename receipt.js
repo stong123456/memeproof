@@ -32,7 +32,9 @@ export function inspectReceipt(receipt) {
   if (snapshot?.domain !== domain) throw Error('无法识别的凭证版本')
   if (
     snapshot.kind !== undefined &&
-    !['dna', 'passport', 'alerts', 'statement', 'league-pick', 'league-result'].includes(snapshot.kind)
+    !['native', 'dna', 'passport', 'alerts', 'statement', 'league-pick', 'league-result'].includes(
+      snapshot.kind,
+    )
   )
     throw Error('不支持的凭证类型')
   if (

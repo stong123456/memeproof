@@ -30,9 +30,11 @@ function Proof({ path, wallet, verify, label }) {
       const { snapshot: s, fingerprint } = inspectReceipt(receipt)
       checkFingerprint(fingerprint, import.meta.env.VITE_MEMEPROOF_TRUSTED_FINGERPRINT)
       if (
-        path.startsWith('dna?')
-          ? s.kind !== 'dna' || s.mint !== path.slice(6)
-          : s.kind !== (path === 'alertproof' ? 'alerts' : 'passport')
+        path.startsWith('native?')
+          ? s.kind !== 'native' || s.token !== path.slice(9).toLowerCase()
+          : path.startsWith('dna?')
+            ? s.kind !== 'dna' || s.mint !== path.slice(6)
+            : s.kind !== (path === 'alertproof' ? 'alerts' : 'passport')
       )
         throw Error('快照类型不匹配')
       set({ s, receipt })
@@ -52,6 +54,7 @@ function Proof({ path, wallet, verify, label }) {
       {error && <p role="alert">{error}</p>}
       {s && (
         <>
+          {s.kind === 'native' && <NativeInfo s={s} />}
           {s.kind === 'dna' && (
             <>
               <p>
@@ -252,6 +255,74 @@ export function Alerts({ wallet, saved, notes, verify, open, active, nav }) {
           <Proof path="alertproof" wallet={wallet} verify={verify} label="签发提醒快照" />
         </>
       )}
+    </div>
+  )
+}
+export function Native({ id, verify }) {
+  return (
+    <div className="mp-intel">
+      <h3>X Layer 原生核验</h3>
+      <p>检查代码、供应量、发行记录、持仓和交易池。结果按地址生成，缺失数据不会当作安全信号。</p>
+      <Proof path={'native?q=' + id} verify={verify} label="核验代币并签发快照" />
+    </div>
+  )
+}
+export function NativeInfo({ s }) {
+  const c = s.creation
+  return (
+    <div className="native-facts">
+      <b>
+        {s.symbol} · 主网区块 #{s.height}
+      </b>
+      <p>
+        总供应量 {s.supply} · 精度 {s.decimals}
+      </p>
+      <p>
+        OKX 前十地址持仓占比 {s.top10 == null ? '暂缺' : s.top10 + '%'} ·
+        来自行情页，非同区块统计，可能含池和托管地址。
+      </p>
+      <p>
+        owner() {s.owner || '未能读取'} · paused(){' '}
+        {s.paused == null ? '未能读取' : s.paused ? '已暂停' : '未暂停'}。接口未返回值不代表已放弃权限。
+      </p>
+      {c ? (
+        <>
+          <p>代码出现区块 #{c.height}</p>
+          {c.txid && (
+            <>
+              <a target="_blank" rel="noreferrer" href={'https://www.oklink.com/x-layer/tx/' + c.txid}>
+                {c.direct ? '直接部署' : c.mintLog ? '同区块初始铸币' : '同区块首笔日志'}交易 ↗
+              </a>
+              <p>交易发起地址 {c.initiator}</p>
+              <p>调用目标 {c.target || '合约创建'} · 不能据此确认实际控制人。</p>
+            </>
+          )}
+        </>
+      ) : (
+        <p>创建记录暂不可用</p>
+      )}
+      {s.pair ? (
+        <>
+          <p>已核对交易池 {s.pair.pool}</p>
+          {s.pair.assets.map((a) => (
+            <p key={a.token}>
+              {a.symbol || a.token} · 池地址余额 {a.balance ?? '未知'}
+            </p>
+          ))}
+          <p>余额不代表锁仓或可用流动性。</p>
+        </>
+      ) : (
+        <p>未核对到匹配交易池</p>
+      )}
+      <details>
+        <summary>合约代码与区块依据</summary>
+        <p>代币 {s.token}</p>
+        <p>
+          {s.size} 字节 · Keccak-256 {s.codeHash}
+        </p>
+        {s.implementation && <p>最小代理实现地址 {s.implementation}</p>}
+        <p>区块哈希 {s.blockHash}</p>
+      </details>
     </div>
   )
 }

@@ -7,6 +7,8 @@ const digest = /^0x[0-9a-f]{64}$/
 const address = /^0x[0-9a-f]{40}$/i
 const routes = {
   claims: (q) => !q || validAddress(q),
+  native: (q) => address.test(q),
+  okx: (q) => !q,
   dna: validAddress,
   statement: validAddress,
   archive: (q) => !q || digest.test(q),
@@ -140,7 +142,7 @@ export function apiHandler({
       return send(413, { error: '请求过大' })
     const costly =
       req.method === 'POST' ||
-      ['dna', 'passport', 'alertproof', 'statement', 'anchor', 'report', 'proof'].includes(name) ||
+      ['native', 'dna', 'passport', 'alertproof', 'statement', 'anchor', 'report', 'proof'].includes(name) ||
       (name === 'claims' && q)
     const release = acquire(clientAddress(req, trustCloudflare), costly ? 12 : 1)
     if (!release) {

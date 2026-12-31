@@ -227,6 +227,7 @@ export default function Verifier({ initial, close }) {
       const result = inspectReceipt(receipt)
       const label =
         new Map([
+          ['native', 'X Layer 原生代币'],
           ['dna', 'Developer DNA'],
           ['alerts', 'Promise Alert'],
           ['passport', 'Proof Passport'],
