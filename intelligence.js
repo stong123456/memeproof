@@ -1,4 +1,3 @@
-import { observation } from './layer.js'
 const layerId=id=>/^0x[0-9a-f]{40}$/i.test(id)
 const normalize=id=>layerId(id)?id.toLowerCase():id
 const monitored=id=>layerId(id)||validAddress(id)
@@ -123,10 +122,7 @@ export function changes(prev, s) {
 }
 async function scan(api, row) {
   if(layerId(row.mint)){
-    const s=JSON.parse((await api('layer',row.mint)).payload)
-    if(s.token!==row.mint || s.chain!==196 || s.checked<=row.body?.checked || (!s.state&&!s.profileRead))return
-    const body=observation(row.body,s)
-    await pool.query('update mp.observations set body=$2 where mint=$1 and scanned=$3',[row.mint,body,row.scanned])
+    await api('layer',row.mint)
     return
   }
   const s = JSON.parse((await api('report', row.mint)).payload)

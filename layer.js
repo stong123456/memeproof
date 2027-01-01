@@ -77,7 +77,17 @@ const cache=new Map()
 export function layerPromises(id,rpc){
  const old=cache.get(id)
  if(old?.until>Date.now())return old.task
- const task=collect(id,rpc)
+ const task=collect(id,rpc).then(async receipt=>{
+   const s=JSON.parse(receipt.payload)
+   if(pool && (s.profileRead || s.state)){
+     const prior=await pool.query('select body from mp.observations where mint=$1',[id]).catch(()=>null)
+     if(prior){
+       const body=observation(prior.rows[0]?.body,s)
+       await pool.query("insert into mp.observations(mint,scanned,body) values($1,0,$2) on conflict(mint) do update set body=excluded.body where coalesce((mp.observations.body->>'checked')::bigint,0)<$3",[id,body,s.checked]).catch(()=>console.warn('X Layer observation unavailable'))
+     }
+   }
+   return receipt
+ })
  if(cache.size>=128)cache.delete(cache.keys().next().value)
  cache.set(id,{task,until:Date.now()+180000})
  return task

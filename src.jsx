@@ -261,8 +261,9 @@ function App() {
     spin(false)
   }
   effect(() => {
-    refresh()
-    const i = setInterval(refresh, 60000)
+    const poll=()=>{if(!location.pathname.startsWith('/token/'))refresh()}
+    poll()
+    const i = setInterval(poll, 60000)
     const esc = (e) => {
       if (e.key === 'Escape' && !document.querySelector('dialog[open]')) open(null)
     }
@@ -284,6 +285,7 @@ function App() {
     if(!selected || selected.archive)return
     let cancelled=false
     const id=selected.id
+    if(selected.shared)get('coverage').then(v=>{if(!cancelled)set(a=>({...a,coverage:v}))}).catch(()=>{})
     get('proof?q='+encodeURIComponent(id)).then(value=>{if(!cancelled)setFacts({id,value})}).catch(()=>{if(!cancelled)setFacts({id,value:false})})
     return ()=>{cancelled=true}
   },[selected?.id,selected?.archive])
@@ -296,15 +298,17 @@ function App() {
     }else if(!token && location.pathname.startsWith('/token/')){
       if(history.state?.detail){history.back();return}
       history.replaceState(null,'','/')
+      refresh()
     }
     selectToken(token)
   }
   effect(()=>{
-    const pop=()=>selectToken(fromPath())
+    const pop=()=>{selectToken(fromPath());if(!fromPath())refresh()}
     window.addEventListener('popstate',pop)
     return ()=>window.removeEventListener('popstate',pop)
   },[])
   function nav(p) {
+    if(selected && !selected.archive)refresh()
     history.replaceState(null, '', '/' + (p === 'MemeLeague' ? '#league' : ''))
     searchId.current++
     lookup(false)
@@ -458,7 +462,7 @@ function App() {
       </p>
     )
   }
-  const home = page === '首页',
+  const home = page === '首页' && (!selected || !!selected.archive),
     match = selected && all.find(a => a.id === selected.id),
     p = selected?.shared ? match || {...selected,symbol:quote?.symbol || selected.symbol,name:quote?.name,img:quote?.img,price:quote?.price,cap:quote?.cap,volume:quote?.volume} : selected && match && !selected.archive
       ? {...match, ...selected, img:selected.img || match.img} : selected
@@ -753,18 +757,18 @@ function App() {
                   </button>
                 </div>
                 {(p.chain === 'Pump.fun' || p.url === 'https://pump.fun/coin/' + p.id) && (
-                  <PumpGuide key={p.id} />
+                  <PumpGuide key={'PumpGuide:'+p.id} />
                 )}
                 <h3>承诺追踪</h3>
                 {p.id.startsWith('0x') ? (
-                  <LayerClaims key={p.id} id={p.id} verify={verify} onEvidence={setEvidence}/>
+                  <LayerClaims key={'LayerClaims:'+p.id} id={p.id} verify={verify} onEvidence={setEvidence}/>
                 ) : (
-                  <Claims onEvidence={setEvidence} verify={verify} key={p.id} id={p.id} tick={db.claims?.checked} />
+                  <Claims onEvidence={setEvidence} verify={verify} key={'Claims:'+p.id} id={p.id} tick={db.claims?.checked} />
                 )}{' '}
                 {!p.id.startsWith('0x') && <Evidence verify={verify} key={'ev' + p.id} id={p.id} />}
                 {!p.id.startsWith('0x') && <DNA key={'dna' + p.id} id={p.id} verify={verify} />}
                 {p.id.startsWith('0x') ? (
-                  <Native key={p.id} id={p.id} verify={verify} />
+                  <Native key={'Native:'+p.id} id={p.id} verify={verify} />
                 ) : (
                   null
                 )}
@@ -842,7 +846,7 @@ function LayerClaims({id,verify,onEvidence}){
     try{
       const receipt=await get('layer?q='+id)
       const {snapshot:s,fingerprint}=inspectReceipt(receipt)
-      checkFingerprint(fingerprint,import.meta.env.VITE_MEMEPROOF_TRUSTED_FINGERPRINT)
+      checkFingerprint(fingerprint,import.meta.env.VITE_MEMEPROOF_TRUSTED_FINGERPRINT || (location.hostname==='memeproof.fun'?'0x1717cb40ad17c5243d66c37a9ccf2f11198500a50d5f07c59df4d19ccd7594a9':''))
       if(s.kind!=='statement'||s.chain!==196||s.token!==id.toLowerCase()||!Array.isArray(s.claims))throw Error()
       if(!stopped){set({s,receipt});onEvidence({id,claims:s.claims})}
     }catch{if(!stopped){set(false);onEvidence(null)}}
