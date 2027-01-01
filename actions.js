@@ -1,4 +1,4 @@
-import {detect,reconcile} from './routes.js'
+import {detect,reconcile,accountRoute} from './routes.js'
 import {feeFlow} from './fee-flow.js'
 import {Interface,id as hash,formatUnits,parseUnits} from 'ethers'
 const zero='0x'+'0'.repeat(40)
@@ -74,8 +74,8 @@ export async function inspectTx(token,txid,rpc){
    const route=detect(token,logs,Number(decimals))
    if(route?.kind==='池内转黑洞'){
      const pair=await Promise.all(['token0','token1'].map(k=>call(route.from,k)))
-     if(pair.includes(token)&&pair.every(Boolean)&&pair[0]!==pair[1])facts.push(route)
-   }else if(route)facts.push(route)
+     if(pair.includes(token)&&pair.every(Boolean)&&pair[0]!==pair[1])facts.push(await accountRoute(route,token,logs,r.blockNumber,rpc,decimals,pair.indexOf(token)).catch(()=>route))
+   }else if(route)facts.push(await accountRoute(route,token,logs,r.blockNumber,rpc,decimals).catch(()=>route))
  }
  return {token,txid,sender,height:Number(r.blockNumber),blockHash:block.hash,time:when,decimals:Number(decimals),facts,transfers:moves.length}
 }

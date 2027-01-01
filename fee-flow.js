@@ -77,9 +77,10 @@ export function mechanism(records,old,token=fade){
    if(!f)continue
    const buyback=['手续费回购转黑洞','钩子回购转黑洞','路由回购转黑洞'].includes(f.kind)
    const prev=prior.get(r.txid)
+   if(prev?.accounted&&!f.accounted&&prev.blockHash===r.blockHash)continue
    if(prev?.reconciled&&!f.reconciled&&prev.blockHash===r.blockHash)continue
    const quote=(f.allocated?'分配 '+f.allocated+' OKB · ':'')+(f.input?'支出 '+f.input+' OKB · ':'')+(buyback?'回购并':'')+'转入黑洞 '+f.amount+(token===fade?' FADE':' 枚')
-   prior.set(r.txid,{token,kind:f.kind,mechanism:true,buyback,txid:r.txid,block:r.height,blockHash:r.blockHash,at:r.time,exact:f.exact,reconciled:f.reconciled,sourceTx:f.sourceTx,
+   prior.set(r.txid,{token,kind:f.kind,mechanism:true,buyback,accounted:f.accounted,checkedPath:2,txid:r.txid,block:r.height,blockHash:r.blockHash,at:r.time,exact:f.exact,reconciled:f.reconciled,sourceTx:f.sourceTx,
     source:'https://www.oklink.com/x-layer/tx/'+r.txid,status:buyback?'链路已核实':'仅转入已核实',quote,reason:f.method})
  }
  return [...prior.values()].sort((a,b)=>b.block-a.block).slice(0,12)

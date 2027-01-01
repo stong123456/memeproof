@@ -13,16 +13,16 @@ export const seeds={
     "0x4e791d94159ad9e1dbfa24e83425fb96cf3161c2146b0f15034fe4533669f260",
     "0x130ba9f35ce212ec20762b23c121a53a234cd35eccc50be80cf43ef91dae96b9"
   ],
-  "0xc32161dfd159739e44375388cb89af82f8d1bcfe": [
+  "0xc32161dfd159739e44375388cb89af82f8d1bcfe": ["0xe0a4f1581b5de71910688b51e1958f83543f96f9307203bc844e72a69727124c","0x5a59d9f47a1d32f539e801612bebd98f29a5d8b1337e0d2468cc4a5603b1ff40",
     "0x6feada0be13eac0804e3cb61688c66c8d7260379437cec6b6d7bb04c62499bca"
   ],
-  "0x7ad96ef5d96e6489bb503b7e7d5dc4041f3d0196": [
+  "0x7ad96ef5d96e6489bb503b7e7d5dc4041f3d0196": ["0xfb12e40aabc0a6c738b68c1895e7eb71b4f71104e5da2d846a1b70282d581a9c",
     "0xb31d8e058450bda65e7f7e3670aa5bb1bcc0e7bb402e12ca66ca81eb1a3be48c",
     "0xddaf9384d6c2b2f3363d86660222732eb09ccbee563f18df9a4a39919dcae422",
     "0xcabe6c0c81e57bec63a3da469b4516f906b00a1e95473f2b65b218100c9bfc01",
     "0xe94be8a9e5e2d5950893122e010cdce782336e80ed71203902db7f4d15f78d31"
   ],
-  "0x49bd55f18672d97d571637df8a30da9623204b99": [
+  "0x49bd55f18672d97d571637df8a30da9623204b99": ["0xe0c6a645a8ccbf2ceacdf8ecf76e08d611cd66e50a56a464f380c5d448e17b73","0x282dbd2f8919bc09fe47155596994ec10f3dd9adcf212d3f5d3f9173e94a6221",
     "0x9cd2c907e703e079613c50ef01f632f5005caa54be4f47465659fc5a26297679"
   ],
   "0x7c0b40c4ebb4ae4dab7b82f2173cd90ff6666666": [
@@ -96,7 +96,7 @@ export function detect(token,logs,decimals){
   const [gross,...parts]=words(fee)
   const entry=(a,b,n)=>find(manager,credit,l=>l.topics[1]===a&&l.topics[2]===b&&l.topics[3]===zero&&words(l)[0]===BigInt(hook)&&words(l)[1]===n)
   if(s.topics[2]===pad(hook)&&words(end)[0]===cost&&words(end)[1]===out&&words(end)[3]===BigInt(hook)&&gross>0n&&parts.length===4&&parts.reduce((a,b)=>a+b,0n)===gross&&entry(zero,pad(hook),gross)&&entry(pad(hook),zero,cost))
-   return {...base,kind:'钩子回购转黑洞',input:formatUnits(cost,18),method:'同池手续费分配、钩子扣账、兑换和转黑洞金额已核对。扣账可能来自累计余额，未验证各期归属。'}
+   return {...base,kind:'钩子回购转黑洞',gross:formatUnits(gross,18),input:formatUnits(cost,18),method:'同池手续费分配、钩子扣账、兑换和转黑洞金额已核对。扣账可能来自累计余额，未验证各期归属。'}
   const h='0xe6962a9523ae386c231b195892f0c6cd478ae8ec',router='0xd8add5a1efd70607543d5df52eda2161d33f353e'
   const trade=find(h,'0xb426285c5b5aff19571e1707b119c178944655900009a5fd682c1332860d10ec',l=>l.topics[1]===pad(token))
   const [actor,side,input,bought,a,b]=words(trade)
@@ -108,4 +108,51 @@ export function detect(token,logs,decimals){
  const hook='0xf7f1e3c61d1e1cbd513628689498353c693a03a0'
  if(find(manager,credit,l=>l.topics[1]===pad(hook)&&l.topics[2]===zero&&l.topics[3]===pad(token)&&words(l)[1]===out)&&find(hook,'0x913c992353dc81b7a8ba31496c484e9b6306bd2f6c509a649a38fdf5e1c953b2',l=>l.topics[1]===dead&&l.topics[2]===pad(token)&&words(l)[0]===out))
  return {...base,kind:'钩子转黑洞',method:'钩子代币扣账与转黑洞金额一致，未发现对应回购兑换。'}
+}
+
+export async function accountRoute(f,token,logs,height,rpc,decimals,pairIndex){
+ const before=hex(Number(height)-1)
+ const call=async(to,data,h)=>{
+   const v=await rpc('eth_call',[{to,data},h])
+   if(!/^0x(?:[a-f0-9]{64})+$/.test(v))throw Error('invalid balance')
+   return BigInt(v.slice(0,66))
+ }
+ const fmt=n=>formatUnits(n,18)
+ const burn=parseUnits(f.amount,decimals)
+ if(f.kind==='钩子回购转黑洞'||f.kind==='钩子转黑洞'){
+   const buy=!!f.input
+   const hook=buy?'0x191de0cb778aa85c35af385e1fe0ac82bdf6eacc':'0xf7f1e3c61d1e1cbd513628689498353c693a03a0'
+   const currency=buy?zero:pad(token)
+   const data='0x00fdd58e'+pad(hook).slice(2)+currency.slice(2)
+   const [start,end]=await Promise.all([before,height].map(h=>call(manager,data,h)))
+   const incoming=buy?parseUnits(f.gross,18):0n
+   const spent=buy?parseUnits(f.input,18):burn
+   if(start+incoming!==end+spent)return f
+   const net=spent>incoming?spent-incoming:0n
+   return {...f,accounted:true,method:buy?
+    '钩子 OKB 账本 · 期初 '+fmt(start)+' + 手续费入账 '+fmt(incoming)+' − 回购扣账 '+fmt(spent)+' = 期末 '+fmt(end)+'。净动用存量 '+fmt(net)+' OKB。手续费含多个分配项，无法区分具体批次。':
+    '钩子代币账本 · 期初 '+formatUnits(start,decimals)+' − 转入黑洞 '+f.amount+' = 期末 '+formatUnits(end,decimals)+'。未发现同笔回购。'}
+ }
+ if(f.kind==='路由回购转黑洞'){
+   const vault='0x13c3a0a8493c02fc5a592330025b0af7d62a0a84',router='0xd8add5a1efd70607543d5df52eda2161d33f353e'
+   const a=logs.find(l=>l.address==='0xe6962a9523ae386c231b195892f0c6cd478ae8ec'&&l.topics[0]==='0x7c3342e42617562e39a7e6b635c6f1113d521f93db678f79b2573ab6ab506e41'&&l.topics[1]===pad(token)&&l.topics[2]===pad(vault)&&l.topics[3]===zero)
+   const b=logs.find(l=>l.address===vault&&l.topics[0]==='0xc88f1e4cad1514f16b46aeaa6ef6fa1a891a616cc15abcf169d384ee028f19ff'&&l.topics[1]===zero&&l.topics[2]===pad(router)&&l.topics[3]===pad(router))
+   const amount=parseUnits(f.input,18)
+   const [recipient,total]=words(a)
+   if(recipient!==BigInt(vault)||words(b)[0]!==amount||!total||amount>total||logs.indexOf(a)>=logs.indexOf(b))return f
+   if(!logs.some(l=>l.address===manager&&l.topics[0]===credit&&l.topics[1]===pad(a.address)&&l.topics[2]===zero&&l.topics[3]===zero&&words(l)[1]===total))return f
+   return {...f,accounted:true,method:'同笔结算 '+fmt(total)+' OKB，分配合约记录的路由领取额 '+f.input+' OKB 与回购支出一致。兑换输出已等量转入黑洞。未确认固定分配比例。'}
+ }
+ if(f.kind==='池内转黑洞'&&[0,1].includes(pairIndex)){
+   const balance=h=>call(token,'0x70a08231'+pad(f.from).slice(2),h)
+   const [start,end,reserves]=await Promise.all([balance(before),balance(height),rpc('eth_call',[{to:f.from,data:'0x0902f1ac'},before])])
+   const prev=words({data:reserves})[pairIndex]
+   const at=logs.findIndex(l=>l.address===token&&l.topics[0]===transfer&&l.topics[2]===dead)
+   const sync=words(logs[at+1])[pairIndex]
+   const changes=logs.filter(l=>l.address===token&&l.topics.length===3&&l.topics[0]===transfer)
+   const delta=changes.reduce((n,l)=>n+((l.topics[2]===pad(f.from)?1n:0n)-(l.topics[1]===pad(f.from)?1n:0n))*words(l)[0],0n)
+   if(prev==null||sync==null||prev-sync!==burn||start+delta!==end)return f
+   return {...f,accounted:true,method:'池储备 '+formatUnits(prev,decimals)+' → '+formatUnits(sync,decimals)+'，减少量与黑洞转入一致。已核对同笔其他进出及区块前后池余额。没有回购证明。'}
+ }
+ return f
 }

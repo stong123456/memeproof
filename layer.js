@@ -170,9 +170,9 @@ async function collect(id,rpc){
  }
  const priorFlows=earlier.filter(c=>c.mechanism)
  for(const tx of seeds[id]||[]){
-   if(!priorFlows.some(c=>c.txid===tx&&c.buyback!=null))hashes.add(tx)
+   if(!priorFlows.some(c=>c.txid===tx&&(id===fade?c.buyback!=null:c.checkedPath===2)))hashes.add(tx)
  }
- for(const c of priorFlows)if(c.buyback&&!c.exact&&!c.reconciled&&id===fade)hashes.add(c.txid)
+ for(const c of priorFlows)if((c.buyback&&!c.exact&&!c.reconciled&&id===fade)||(!c.accounted&&['钩子回购转黑洞','路由回购转黑洞','钩子转黑洞','池内转黑洞'].includes(c.kind)&&seeds[id]&&c.at>Date.now()-86400000))hashes.add(c.txid)
  const records=[]
  const pending=[...hashes].slice(0,seeds[id]?9:3)
  while(pending.length){
@@ -210,6 +210,7 @@ export function observation(prev,s){
  for(const c of current){
    const before=old.find(x=>key(x)===key(c))
    if(!before)add(c.mechanism?(s.symbol||'FADE')+' · '+c.kind+' · '+c.status:'X Layer · 新增公开声明',c.quote,c.source)
+   else if(c.accounted&&!before.accounted)add((s.symbol||"X Layer")+" · 资金对账更新",c.reason,c.source)
    else if(c.reconciled&&!before.reconciled)add('FADE · 已核对上期留存',c.reason,c.source)
    else if(before.status!==c.status)add('核验更新 · '+c.status,c.quote+' '+c.reason,c.source)
  }

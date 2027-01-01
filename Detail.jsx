@@ -42,8 +42,9 @@ export function ChartPanel({id}){
 export function Reputation({quote,claims,proof,id}){
  const r=reputation(quote,claims)
  return <section className="mp-rep">
- <div className="row"><b>项目信誉评分</b><strong>{r.score==null?(r.observedScore==null?'总分待核实':'机制综合 '+r.observedScore+' / 100'):r.score+' / 100'}</strong></div>
- {r.samples>0&&<div className="mp-observed"><b>回购资金核对</b><p>已核实 {r.samples} 笔回购转黑洞，{r.matched} 笔当次费用分配与回购支出完全一致，{r.carried} 笔由早期留存补足，其余 {r.samples-r.matched-r.carried} 笔未核实全部资金来源。机制分 {r.mechanism??'—'}。</p><details><summary>如何计算？</summary><p>最近最多 12 笔匹配链路的样本，至少 3 笔。机制分由已核实的兑换与转黑洞链路占 50 分，当次金额一致或留存对账成功的比例占 50 分。机制综合分由机制分 60% 和市场结构 40% 组成。未覆盖所有收费交易，不能据此判断承诺兑现率或总供应减少。</p></details></div>}
+ <div className="row"><b>项目信誉评分</b><strong>{r.score==null?(r.observedScore==null?(r.transferScore==null?'总分待核实':'转入对账 '+r.transferScore+' / 100'):'机制综合 '+r.observedScore+' / 100'):r.score+' / 100'}</strong></div>
+ {r.transferSamples>0&&<div className="mp-observed"><b>转入黑洞 · 对账覆盖分 {r.transferScore??'—'} / 100</b><p>{r.transferSamples} 笔样本中有 {r.balanced} 笔与交易池储备或合约账本相符。至少 3 笔后按对账成功占比计分。此分只反映样本证据覆盖，不计作回购或承诺履约。</p></div>}
+ {r.samples>0&&<div className="mp-observed"><b>回购资金核对</b><p>已核实 {r.samples} 笔回购转黑洞，{r.matched} 笔当次费用分配与回购支出完全一致，{r.carried} 笔由早期留存补足，{r.ledger} 笔核对了合约账本或路由领取额，其余 {r.samples-r.matched-r.carried-r.ledger} 笔未核实全部资金来源。机制分 {r.mechanism??'—'}。</p><details><summary>如何计算？</summary><p>最近最多 12 笔匹配链路的样本，至少 3 笔。机制分由已核实的兑换与转黑洞链路占 50 分，当次分配、留存、合约账本或路由领取金额对账成功的比例占 50 分。机制综合分由机制分 60% 和市场结构 40% 组成。未覆盖所有收费交易，不能据此判断承诺兑现率或总供应减少。</p></details></div>}
  <div className="score-pair"><b>市场结构 <em>{r.structure??'—'}</em> / 100</b><b>承诺履约 <em>{r.delivery??'—'}</em> / 100</b></div>
  {r.factors.map(([name,value,max,tip])=><div className="factor" key={name}><span>{name}</span><meter min="0" max={max} value={value??0}/><span>{value??'—'} / {max}</span><small>{tip}</small></div>)}
  <div className="mp-observed">

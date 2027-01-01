@@ -72,3 +72,20 @@ test('unattributed transfers never score and reconciled carry counts only once',
  assert.equal(result.carried,3)
  assert.equal(reputation(q,claims.map(c=>({...c,sourceTx:null}))).carried,0)
 })
+import {accountRoute} from './routes.js'
+test('hook ledger fails closed when historical deltas mismatch',async()=>{
+ const f={kind:'钩子回购转黑洞',amount:'2',gross:'0.1',input:'0.4'}
+ const check=end=>accountRoute(f,token,[],'0x10',async(m,p)=>word(p[1]==='0xf'?500000000000000000n:end),18)
+ assert.equal((await check(200000000000000000n)).accounted,true)
+ assert.equal((await check(200000000000000001n)).accounted,undefined)
+})
+test('pool coverage stays separate from buyback and delivery',()=>{
+ const q={top10:30,holders:1000,liquidity:100000}
+ const records=[1,2,3].map(i=>({txid:word(i),height:i,time:i,blockHash:word(i+3),facts:[{kind:'池内转黑洞',amount:'1',accounted:i!==1}]}))
+ const a=mechanism(records,[])
+ const r=reputation(q,[...a,...a])
+ assert.equal(r.transferScore,67)
+ assert.equal(r.observedScore,null)
+ assert.equal(r.score,null)
+ assert.equal(reputation(q,a.slice(1)).transferScore,null)
+})
