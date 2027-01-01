@@ -2,6 +2,7 @@ import { browse, remember } from './library.js'
 import { cat } from './metrics.js'
 import { native } from './native.js'
 import {geckoRead} from './gecko.js'
+import { inspectTx } from './actions.js'
 import { layerPromises } from './layer.js'
 import { candles } from './candles.js'
 import { marketQuote } from './library.js'
@@ -53,6 +54,10 @@ async function api(path, q, local = false) {
     const rows=(await coverage()).rows.filter(p=>p.id===id && p.pool)
     return rows.length?rows:api('search',id)
   })
+  if(path==='action'){
+    const [id,txid]=q.split(':')
+    return inspectTx(id,txid,rpc)
+  }
   if (path === 'layer') return layerPromises(q.toLowerCase(),rpc)
   if (path === 'market') return marketQuote(q)
   if (path === 'coverage') return coverage()

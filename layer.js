@@ -1,3 +1,5 @@
+import {normalizeX,extraPosts} from './xpublic.js'
+import {actionRule,actionVerdict,inspectTx} from './actions.js'
 import { Interface, formatUnits } from 'ethers'
 import {pool} from './cloud.js'
 import { extract, deadlineOf } from './claims.js'
@@ -18,7 +20,9 @@ export function parsePromises(text,source,linked=false){
   const cap=core.match(/^(?:total supply (?:will be |is )?(?:at most|<=)|总供应量(?:将)?不超过)\s*(\d{1,35}(?:\.\d{1,18})?)$/i)
   const rule=cap?'supply':/^(?:we (?:will )?renounce (?:contract )?ownership|ownership (?:is )?renounced|(?:我们)?(?:将|已)?放弃(?:合约)?所有权)$/i.test(core)?'owner':/^(?:we will unpause (?:the )?contract|(?:我们)?将解除合约暂停)$/i.test(core)?'resume':null
   const item={quote,source,linked,deadline}
-  if(rule)result.push({...item,rule,kind:map[rule],target:cap?.[1]})
+  const action=actionRule(quote)
+  if(action)result.push({...item,...action})
+  else if(rule)result.push({...item,rule,kind:map[rule],target:cap?.[1]})
   else{
    const generic=extract(quote).filter(c=>!['live','mint','freeze'].includes(c.key))
    if(generic.length)for(const c of generic)result.push({...item,kind:c.kind})
@@ -97,31 +101,35 @@ async function collect(id,rpc){
  const source='https://web3.okx.com/zh-hans/token/x-layer/'+id
  const profile=q.profile||{}
  const description=Object.entries(profile).filter(([k])=>/desc|about|introduction/i.test(k)).map(([,v])=>v).join('\n').slice(0,3500)
- const twitter=Object.values(profile).find(v=>account(v))
+ const twitter=Object.values(profile).map(normalizeX).find(Boolean)
  const a=account(twitter)
  const posts=[]
  if(a){
-   const social=await announcements({id,twitter}).catch(()=>null)
+   const [social,extra]=await Promise.all([announcements({id,twitter}).catch(()=>null),extraPosts(a).catch(()=>[])])
+   posts.push(...extra.filter(p=>!p.primary))
    for(const p of social?.posts||[])if(p.handle?.toLowerCase()===a.handle.toLowerCase() || p.source.startsWith('https://x.com/'+a.handle+'/status/'))posts.push(p)
+   posts.push(...extra.filter(p=>p.primary))
    if(!a.id){
      try{
        const html=await fetchText('https://syndication.twitter.com/srv/timeline-profile/screen-name/'+a.handle,{signal:AbortSignal.timeout(4500)})
        const raw=html.match(/<script[^>]+id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/)?.[1]
        for(const entry of JSON.parse(raw).props.pageProps.timeline.entries.slice(0,20)){
          const t=entry.content?.tweet
-         if(!t?.full_text||t.user?.screen_name?.toLowerCase()!==a.handle.toLowerCase()||t.retweeted_status||!(/^\d{10,22}$/).test(t.id_str))continue
-         posts.push({text:t.full_text,source:'https://x.com/'+a.handle+'/status/'+t.id_str,date:t.created_at})
+         if(!t?.full_text||t.user?.screen_name?.toLowerCase()!==a.handle.toLowerCase()||t.retweeted_status||t.is_quote_status||!(/^\d{10,22}$/).test(t.id_str))continue
+         posts.push({text:t.full_text,source:'https://x.com/'+a.handle+'/status/'+t.id_str,primary:true,date:t.created_at})
        }
      }catch{}
    }
  }
  const candidates=parsePromises(description,source)
- const bound=posts.filter(p=>typeof p.text==='string' && p.text.toLowerCase().match(/\b0x[a-f0-9]{40}\b/g)?.every(t=>t===id))
+ const distinct=[...new Map(posts.map(p=>[p.source,p])).values()]
+ const bound=distinct.filter(p=>typeof p.text==='string' && p.text.toLowerCase().split(/\r?\n/).some(line=>/^(?:(?:ca|contract|合约地址|合约)\s*[:：]?\s*)?0x[a-f0-9]{40}$/.test(line.trim())&&line.trim().endsWith(id)))
  for(const p of bound){
    const published=Date.parse(p.date)
    for(const c of parsePromises(p.text,p.source,true)){
      c.published=Number.isFinite(published)?published:null
-     c.linked=Number.isFinite(published)&&published<c.deadline
+     c.token=id
+     c.linked=!!p.primary&&Number.isFinite(published)&&published<c.deadline
      candidates.push(c)
    }
  }
@@ -131,7 +139,7 @@ async function collect(id,rpc){
    c.firstSeen=earlier.find(x=>x.source===c.source&&x.quote===c.quote&&x.kind===c.kind)?.firstSeen??Date.now()
  }
  for(const c of earlier){
-   if(!c.linked||!c.rule||!c.deadline||!c.source.startsWith('https://x.com/'))continue
+   if(!c.linked||(!c.rule&&!c.action)||!c.deadline||!c.source.startsWith('https://x.com/'))continue
    if(!candidates.some(v=>v.source===c.source&&v.quote===c.quote))candidates.push(c)
  }
  const unique=[...new Map(candidates.map(c=>[c.source+c.kind+c.quote,c])).values()].slice(0,16)
@@ -139,19 +147,44 @@ async function collect(id,rpc){
  for(const c of unique)if(c.linked&&c.firstSeen<c.deadline&&c.rule&&state&&c.deadline<state.time&&!c.criterion&&!checks.has(c.deadline)&&checks.size<3)
    checks.set(c.deadline,inspectState(id,rpc,c.deadline).catch(()=>null))
  await Promise.all([...checks].map(async ([key,p])=>checks.set(key,await p)))
+ const hashes=new Set()
+ for(const post of bound)for(const h of post.text.match(/\b0x[0-9a-f]{64}\b/gi)||[])hashes.add(h.toLowerCase())
+ if(state){
+   for(const c of unique.filter(c=>c.action&&c.linked&&c.firstSeen<c.deadline&&!c.criterion).slice(0,2)){
+     const topics=['0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef']
+     if(c.kind==='回购')topics.push(null)
+     topics.push('0x'+c.actor.slice(2).padStart(64,'0'))
+     const logs=await rpc('eth_getLogs',[{address:id,topics,fromBlock:hex(Math.max(0,state.height-499)),toBlock:hex(state.height)}]).catch(()=>[])
+     for(const l of logs.slice(-3))if(l.transactionHash)hashes.add(l.transactionHash)
+   }
+ }
+ if(state&&hashes.size<3){
+   const dest=['0','dead'].map(v=>'0x'+v.padStart(64,'0'))
+   const topics=['0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef',null,dest]
+   const logs=await rpc('eth_getLogs',[{address:id,topics,fromBlock:hex(Math.max(0,state.height-499)),toBlock:hex(state.height)}]).catch(()=>[])
+   for(const l of logs.slice(-2))if(l.transactionHash)hashes.add(l.transactionHash)
+ }
+ const records=(await Promise.all([...hashes].slice(0,3).map(h=>inspectTx(id,h,rpc).catch(()=>null)))).filter(Boolean)
  const claims=unique.map(c=>{
    const prior=previous?.rows[0]?.body?.claims?.find(x=>x.source===c.source&&x.quote===c.quote&&x.criterion)
    if(prior)return prior
+   if(c.action)return actionVerdict(c,records)
    return judge(c,checks.get(c.deadline)||state)
  })
  return signSnapshot({kind:'statement',chain:196,token:id,symbol:q.symbol,source,description,twitter,
-   checked:Date.now(),state,checks:[...checks.values()].filter(Boolean),claims,posts:bound.length,profileRead:!!q.at})
+   checked:Date.now(),state,checks:[...checks.values()].filter(Boolean),claims,posts:bound.length,records,
+   mentions:distinct.slice(0,6).map(p=>({url:p.source,text:p.text.slice(0,450),primary:!!p.primary,bound:bound.includes(p)})),profileRead:!!q.at})
 }
 export function observation(prev,s){
  const old=prev?.claims||[],events=[]
  const add=(title,text,source)=>events.push({title,text:text.slice(0,500),source,at:s.checked})
  const key=c=>c.source+c.kind+c.quote
  const current=s.claims.slice()
+ const mentions=s.mentions||[]
+ for(const p of mentions){
+   const last=prev?.mentions?.find(x=>x.url===p.url)
+   if(p.bound&&(!last||last.text!==p.text))add(last?'X 公告改写':'X 公告收录',p.text,p.url)
+ }
  for(const c of current){
    const before=old.find(x=>key(x)===key(c))
    if(!before)add('X Layer · 新增公开声明',c.quote,c.source)
@@ -163,7 +196,7 @@ export function observation(prev,s){
  }
  if(prev?.description && s.description && prev.description!==s.description && !events.some(e=>e.title==='公开简介已改写'))add('公开简介已改写',s.description,s.source)
  if(!prev?.checked)add('X Layer · 首次采样',s.description||'已开始核对公开资料和合约状态。',s.source)
- return {checked:s.checked,description:s.description||prev?.description,limited:true,claims:current.slice(0,30),
+ return {checked:s.checked,mentions:mentions.length?mentions:prev?.mentions||[],description:s.description||prev?.description,limited:true,claims:current.slice(0,30),
    errors:[...(!s.profileRead?['资料暂缺']:[]),...(!s.state?['链上读取暂缺']:[])],
    events:[...events,...(prev?.events||[])].slice(0,60)}
 }

@@ -761,7 +761,7 @@ function App() {
                 )}
                 <h3>承诺追踪</h3>
                 {p.id.startsWith('0x') ? (
-                  <LayerClaims key={'LayerClaims:'+p.id} id={p.id} verify={verify} onEvidence={setEvidence}/>
+                  <><LayerClaims key={'LayerClaims:'+p.id} id={p.id} verify={verify} onEvidence={setEvidence}/><TxReview key={'tx:'+p.id} id={p.id}/></>
                 ) : (
                   <Claims onEvidence={setEvidence} verify={verify} key={'Claims:'+p.id} id={p.id} tick={db.claims?.checked} />
                 )}{' '}
@@ -863,9 +863,36 @@ function LayerClaims({id,verify,onEvidence}){
  <a href={s.source} target="_blank" rel="noreferrer">OKX 合约资料 ↗</a>{' '}
  {safe(s.twitter)&&<a target="_blank" rel="noreferrer" href={s.twitter}>关联 X ↗</a>}
  {s.description&&<blockquote>{s.description}</blockquote>}
- <p>{!s.profileRead?'项目资料暂不可用。':''}本次读取 {s.posts} 条含该合约地址的关联原帖。关联账号不代表已核实项目方身份。仅截止前已收录、明确标注 UTC 期限且能核对截止区块的原帖参与履约判定。</p>
+ <p>{!s.profileRead?'项目资料暂不可用。':''}本次读取 {s.posts} 条含该合约地址的关联原帖。关联账号不代表已核实项目方身份。仅截止前收录、有 UTC 期限、合约地址单列且能核对链上证据的 X 来源参与判定。镜像仅供参考。</p>
+ {s.mentions?.map(m=><details key={m.url}><summary>{!m.primary?'第三方线索 · 未计分':m.bound?'合约匹配':'仅关联账号 · 未计分'} · X 原帖</summary><p>{m.text}</p><a href={m.url} target="_blank" rel="noreferrer">打开原帖 ↗</a></details>)}
+ {s.records?.map(r=><TxFacts key={r.txid} row={r}/>)}
  {s.state?<p>主网 #{s.state.height} · 供应量 {s.state.supply??'未知'} · owner() {s.state.owner??'未返回'} · paused() {s.state.resume==null?'未知':String(s.state.resume)}</p>:<p>合约读取暂缺，本轮不推断履约。</p>}
  {!s.claims.length&&<p>当前资料中未识别到支持核验的承诺。关注后可接收新增声明提醒。</p>}
- {s.claims.map((c,i)=><div className="finding" key={i}><b>{c.kind}</b> <mark>{c.status}</mark><blockquote>{c.quote}</blockquote><p>{c.reason}</p>{c.deadline&&<p>截止 {time(c.deadline)}</p>}<a href={c.source} target="_blank" rel="noreferrer">核对原文 ↗</a></div>)}
+ {s.claims.map((c,i)=><div className="finding" key={i}><b>{c.kind}</b> <mark>{c.status}</mark><blockquote>{c.quote}</blockquote><p>{c.reason}</p>{c.txid&&<a href={'https://www.oklink.com/x-layer/tx/'+c.txid} target="_blank" rel="noreferrer">核对交易 ↗</a>}{c.deadline&&<p>截止 {time(c.deadline)}</p>}<a href={c.source} target="_blank" rel="noreferrer">核对原文 ↗</a></div>)}
+ </div>
+}
+function TxFacts({row}){
+ return <div className="finding"><a href={'https://www.oklink.com/x-layer/tx/'+row.txid} target="_blank" rel="noreferrer">X Layer #{row.height} · {short(row.txid)} ↗</a>
+ <p>发起地址 {row.sender} · {time(row.time)}</p>
+ {row.facts.length===0&&<p>未匹配支持的交易特征。此结果不能证明项目违约。</p>}
+ {row.facts.map((f,i)=><div key={i}><b>{f.kind}线索 · {f.amount} 枚</b><p>{f.method} {f.until?'· 最早释放 '+time(f.until):''}</p><p>{f.from} → {f.to}</p></div>)}
+ </div>
+}
+function TxReview({id}){
+ const [row,set]=state(null), [busy,spin]=state(false)
+ return <div className="mp-intel">
+ <h3>销毁、锁仓与回购 · 交易核验</h3><details><summary>如何发布可核验的承诺？</summary><p>用项目关联 X 账号发帖，单独一行写 CA: {id}，另起一行按以下格式填写真实数量、钱包和 UTC 时间。锁仓需注明锁至时间。执行后可在同账号新帖单列 CA 和交易哈希，方便补查。</p><p>我们将销毁 100 枚代币 钱包 0x… 截止 YYYY-MM-DDT00:00Z</p><p>也支持回购或锁仓，锁仓句末加「锁至 YYYY-MM-DDT00:00Z」。转入黑洞地址仅作线索。</p></details>
+ <p>粘贴 X Layer 交易哈希，按当前代币合约核对日志。只读查询不影响评分。锁仓识别限支持的时间锁接口，回购识别限同池直接兑换。</p>
+ <form className="tx-review" onSubmit={async e=>{
+   e.preventDefault()
+   const hash=new FormData(e.currentTarget).get('tx').trim()
+   if(!/^0x[0-9a-f]{64}$/i.test(hash))return set(false)
+   spin(true);set(null)
+   try{set(await get('action?q='+id+':'+hash))}catch{set(false)}finally{spin(false)}
+ }}>
+ <input name="tx" aria-label="X Layer 交易哈希" required maxLength={66} placeholder="0x… 交易哈希"/>
+ <button className="black" disabled={busy}>{busy?'核验中…':'核验交易'}</button>
+ </form>
+ {row===false?<p role="alert">无法核验。请检查哈希、网络和确认数，或稍后重试。</p>:row&&<TxFacts row={row}/>}
  </div>
 }
