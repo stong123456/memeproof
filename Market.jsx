@@ -28,7 +28,7 @@ export function useMarket(id,enabled=true,priority=false){
     document.addEventListener('visibilitychange',load)
     return ()=>{stopped=true;observer.disconnect();clearInterval(timer);document.removeEventListener('visibilitychange',load)}
   },[id,enabled,priority])
-  return [ref,data?.id===id?data.q:null]
+  return [ref,enabled && id && data && data.id===id ? data.q : null]
 }
 const price=n=> n==null?'—':'$'+Number(n).toLocaleString('en',{maximumSignificantDigits:5})
 function Move({n}){
