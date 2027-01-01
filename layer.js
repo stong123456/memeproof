@@ -170,7 +170,7 @@ async function collect(id,rpc){
  }
  const priorFlows=earlier.filter(c=>c.mechanism)
  for(const tx of seeds[id]||[]){
-   if(!priorFlows.some(c=>c.txid===tx&&(id===fade?c.buyback!=null:c.checkedPath===2)))hashes.add(tx)
+   if(!priorFlows.some(c=>c.txid===tx&&(id===fade?c.buyback!=null:c.checkedPath===2&&(c.kind!=="池内转黑洞"||c.accounted))))hashes.add(tx)
  }
  for(const c of priorFlows)if((c.buyback&&!c.exact&&!c.reconciled&&id===fade)||(!c.accounted&&['钩子回购转黑洞','路由回购转黑洞','钩子转黑洞','池内转黑洞'].includes(c.kind)&&seeds[id]&&c.at>Date.now()-86400000))hashes.add(c.txid)
  const records=[]

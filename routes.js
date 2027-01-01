@@ -33,6 +33,7 @@ export const seeds={
   ]
 }
 const sources={
+ "0x404ecbc6d72890b056588a37d8bb9edaa06585a7b1fdc7106cbcfed99698ccd8":"0xe0801933ef9fccdc9b92fa67078dee4e399ad715ed3d5b19704db19ba03ce138",
   "0xd400895e4a0af25f5965d3b17464e64a27ad6d146f456813ff9e6c0cdae8a566": "0x7e4d9e66a76fd476728cc6f66fb29ff9d54ffa59527908e7313c0cf00cd05cc1",
   "0x34a4ab7125ee8e4b21eaa0710a29a9302053dbdea60537b7914dd607955c3ad7": "0xa89c88ce5f4420bc34374197ac0874d589f030e5634220a67a71af466b92e28e",
   "0xd93d88dd3367d42fde32094375ba7fe66d84514c39766a33ebdceec24959e871": "0xd95f7432d3f3b103f1f8d6edd72648ee4c5aab0425a2ebe3a20aee1e23649eb1",
@@ -151,8 +152,8 @@ export async function accountRoute(f,token,logs,height,rpc,decimals,pairIndex){
    const sync=words(logs[at+1])[pairIndex]
    const changes=logs.filter(l=>l.address===token&&l.topics.length===3&&l.topics[0]===transfer)
    const delta=changes.reduce((n,l)=>n+((l.topics[2]===pad(f.from)?1n:0n)-(l.topics[1]===pad(f.from)?1n:0n))*words(l)[0],0n)
-   if(prev==null||sync==null||prev-sync!==burn||start+delta!==end)return f
-   return {...f,accounted:true,method:'池储备 '+formatUnits(prev,decimals)+' → '+formatUnits(sync,decimals)+'，减少量与黑洞转入一致。已核对同笔其他进出及区块前后池余额。没有回购证明。'}
+   if(prev==null||sync==null||start-sync!==burn||start+delta!==end||at!==logs.indexOf(changes[0]))return f
+   return {...f,accounted:true,method:'池期初实际余额 '+formatUnits(start,decimals)+'，上次记录储备 '+formatUnits(prev,decimals)+'。转出后同步储备 '+formatUnits(sync,decimals)+'，实际余额减少量与黑洞转入一致。已核对同笔其他进出及区块前后池余额。没有回购证明。'}
  }
  return f
 }

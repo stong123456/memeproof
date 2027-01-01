@@ -89,3 +89,10 @@ test('pool coverage stays separate from buyback and delivery',()=>{
  assert.equal(r.score,null)
  assert.equal(reputation(q,a.slice(1)).transferScore,null)
 })
+test('pool reserve sync uses actual starting balance and requires exact closing balance',async()=>{
+ const f={kind:'池内转黑洞',from:pool,amount:'10'}
+ const logs=[{address:token,topics:[id('Transfer(address,address,uint256)'),zeroPadValue(pool,32),word(57005)],data:word(10)},{address:pool,data:word(91)+word(5).slice(2)}]
+ const run=end=>accountRoute(f,token,logs,'0x10',async(_,p)=>p[0].data==='0x0902f1ac'?word(100)+word(5).slice(2):word(p[1]==='0xf'?101:end),0,0)
+ assert.equal((await run(91)).accounted,true)
+ assert.equal((await run(90)).accounted,undefined)
+})
