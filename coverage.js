@@ -21,7 +21,7 @@ export function parsePools(page, sol) {
     }]
   })
 }
-const paths = ['x-layer/trending_pools','solana/dexes/pumpswap/pools','x-layer/new_pools']
+const paths = ['x-layer/pools','x-layer/trending_pools','solana/dexes/pumpswap/pools','x-layer/new_pools']
 for(let i=2;i<=10;i++) paths.push('x-layer/pools:'+i,'solana/dexes/pumpswap/pools:'+i)
 const cache = new Map()
 let pending, next = 0, cursor = 0
@@ -53,7 +53,7 @@ export async function coverage(){
     pending = refresh().finally(()=>{pending=null})
   }
   await pending
-  const valid=[...cache.values()].filter(p=>Date.now()-p.at<600000)
+  const valid=[...cache.values()].filter(p=>Date.now()-p.at<900000)
   return { rows:uniqueMarkets(valid.flatMap(p=>p.rows)), oldest:valid.length?Math.min(...valid.map(p=>p.at)):null,
     pages:valid.length,total:paths.length+1 }
 }

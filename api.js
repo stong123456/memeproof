@@ -1,3 +1,4 @@
+import {universe} from './universe.js'
 import { browse, remember } from './library.js'
 import { cat } from './metrics.js'
 import { native } from './native.js'
@@ -54,6 +55,7 @@ async function api(path, q, local = false) {
     const rows=(await coverage()).rows.filter(p=>p.id===id && p.pool)
     return rows.length?rows:api('search',id)
   })
+  if(path==='universe')return universe(rpc)
   if(path==='action'){
     const [id,txid]=q.split(':')
     return inspectTx(id,txid,rpc)
@@ -244,9 +246,10 @@ export function startApi(server, local = false) {
   if (accountPool) {
     let index=0
     const warm=async()=>{
-      const rows=(await okxMarket()).rows
+      const {rows,hits}=await universe(rpc)
       const ids=rows.length?rows.map(p=>p.id):['0x1ec639bd0da5b45b63f2939fc9b9bf3c36aa98bb']
-      const token=ids[index++%ids.length]
+      const i=index++
+      const token=i%4===3&&hits.length?hits[Math.floor(i/4)%hits.length].id:ids[(i-Math.floor(i/4))%ids.length]
       await api('layer',token)
     }
     const timer=setInterval(()=>warm().catch(()=>{}),60000)

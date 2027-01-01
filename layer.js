@@ -1,3 +1,4 @@
+import {hints} from './universe.js'
 import {normalizeX,extraPosts} from './xpublic.js'
 import {actionRule,actionVerdict,inspectTx} from './actions.js'
 import { Interface, formatUnits } from 'ethers'
@@ -158,6 +159,7 @@ async function collect(id,rpc){
      for(const l of logs.slice(-3))if(l.transactionHash)hashes.add(l.transactionHash)
    }
  }
+ for(const h of hints(id))hashes.add(h.txid)
  if(state&&hashes.size<3){
    const dest=['0','dead'].map(v=>'0x'+v.padStart(64,'0'))
    const topics=['0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef',null,dest]
@@ -180,6 +182,12 @@ export function observation(prev,s){
  const add=(title,text,source)=>events.push({title,text:text.slice(0,500),source,at:s.checked})
  const key=c=>c.source+c.kind+c.quote
  const current=s.claims.slice()
+ const seen=new Set(prev?.transactions||[])
+ for(const r of s.records||[]){
+   if(seen.has(r.txid)||!r.facts.length)continue
+   seen.add(r.txid)
+   for(const f of r.facts)add('链上线索 · '+f.kind,f.amount+' · '+f.method+'。项目归属和承诺需单独核对。','https://www.oklink.com/x-layer/tx/'+r.txid)
+ }
  const mentions=s.mentions||[]
  for(const p of mentions){
    const last=prev?.mentions?.find(x=>x.url===p.url)
@@ -196,7 +204,7 @@ export function observation(prev,s){
  }
  if(prev?.description && s.description && prev.description!==s.description && !events.some(e=>e.title==='公开简介已改写'))add('公开简介已改写',s.description,s.source)
  if(!prev?.checked)add('X Layer · 首次采样',s.description||'已开始核对公开资料和合约状态。',s.source)
- return {checked:s.checked,mentions:mentions.length?mentions:prev?.mentions||[],description:s.description||prev?.description,limited:true,claims:current.slice(0,30),
+ return {checked:s.checked,transactions:[...seen].slice(-100),mentions:mentions.length?mentions:prev?.mentions||[],description:s.description||prev?.description,limited:true,claims:current.slice(0,30),
    errors:[...(!s.profileRead?['资料暂缺']:[]),...(!s.state?['链上读取暂缺']:[])],
    events:[...events,...(prev?.events||[])].slice(0,60)}
 }

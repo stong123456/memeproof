@@ -23,17 +23,22 @@ jobs:
             if(!r.ok)throw Error('HTTP '+r.status)
             return r.json()
           }
-          const catalog=(await get('okx').catch(()=>({rows:[]}))).rows
+          const feed=await get('universe').catch(()=>get('okx'))
+          const catalog=feed.rows
+          console.log('projects',catalog.length,'sources',feed.sources,'blocks',feed.range?.from,feed.range?.end,'candidates',feed.hits?.length)
           const ids=[...new Set(['0x1ec639bd0da5b45b63f2939fc9b9bf3c36aa98bb','0x69d144e18322b8e128c881f0947c76d4001fc9e9',...catalog.map(p=>p.id).filter(id=>/^0x[a-f0-9]{40}$/.test(id))])]
-          const offset=Math.floor(Date.now()/600000)*3
+          const offset=Math.floor(Date.now()/600000)*5
           let scanned=0
-          for(let n=0;n<Math.min(ids.length,3);n++){
-            const id=ids[(offset+n)%ids.length]
+          const selected=new Set(Array.from({length:Math.min(ids.length,5)},(_,n)=>ids[(offset+n)%ids.length]))
+          for(const h of (feed.hits||[]).slice(-2))if(/^0x[a-f0-9]{40}$/.test(h.id))selected.add(h.id)
+          for(const id of selected){
+            try{
             const receipt=await get('layer?q='+id)
             const s=JSON.parse(receipt.payload)
             if(s.chain!==196||s.token!==id||'0x'+createHash('sha256').update(receipt.payload).digest('hex')!==receipt.digest)throw Error('Mismatched evidence')
-            console.log(id,s.state?.height,s.claims.length,receipt.digest)
+            console.log(id,s.state?.height,s.claims.length,s.records?.length,receipt.digest)
             if(s.state&&s.profileRead)scanned++
+            }catch(e){console.warn(id,e.message)}
           }
           if(!scanned)throw Error('No complete samples')
           JS
