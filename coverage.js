@@ -1,3 +1,4 @@
+import {geckoRead} from './gecko.js'
 import { fetchJson } from './network.js'
 import { pool, pair, marketNumber, poolActivity } from './providers.js'
 import { validAddress } from './solana.js'
@@ -25,7 +26,7 @@ for(let i=2;i<=10;i++) paths.push('x-layer/pools:'+i,'solana/dexes/pumpswap/pool
 const cache = new Map()
 let pending, next = 0, cursor = 0
 async function refresh() {
-  const batch = Array.from({length: 4}, () => paths[cursor++ % paths.length])
+  const batch = Array.from({length: 3}, () => paths[cursor++ % paths.length])
   const read = url => fetchJson(url,{ signal: AbortSignal.timeout(3800) })
   async function collect(key) {
     try {
@@ -35,7 +36,7 @@ async function refresh() {
         rows = data.pairs.filter(p => p.dexId === 'pumpswap').map(pair).filter(Boolean).map(p=>({...p,chain:'PumpSwap'}))
       } else {
         const [path, n='1'] = key.split(':')
-        const page = await read('https://api.geckoterminal.com/api/v2/networks/'+path+'?include=base_token&page='+n)
+        const page = await geckoRead('https://api.geckoterminal.com/api/v2/networks/'+path+'?include=base_token&page='+n)
         rows = parsePools(page, path.startsWith('solana'))
       }
       cache.set(key,{at:Date.now(),rows})
@@ -48,7 +49,7 @@ async function refresh() {
 }
 export async function coverage(){
   if(Date.now()>=next && !pending){
-    next = Date.now()+55000
+    next = Date.now()+60000
     pending = refresh().finally(()=>{pending=null})
   }
   await pending

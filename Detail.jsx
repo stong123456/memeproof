@@ -7,10 +7,10 @@ export function ChartPanel({id}){
  useEffect(()=>{
    let stopped=false
    const load=()=>fetch('/api/candles?q='+encodeURIComponent(id+':'+period),{signal:AbortSignal.timeout(22000)})
-    .then(r=>r.ok?r.json():null).then(v=>{if(!stopped)set(v?.bars?.length?v:{bars:[]})})
-    .catch(()=>{if(!stopped)set({bars:[]})})
+    .then(r=>r.ok?r.json():null).then(v=>{if(!stopped)set(old=>v?.bars?.length?v:old?.bars?.length&&Date.now()-old.at<86400000?{...old,stale:true}:{bars:[]})})
+    .catch(()=>{if(!stopped)set(old=>old?.bars?.length&&Date.now()-old.at<86400000?{...old,stale:true}:{bars:[]})})
    load()
-   const timer=setInterval(()=>{if(!document.hidden)load()},90000)
+   const timer=setInterval(()=>{if(!document.hidden)load()},period==='hour'?245000:905000)
    return ()=>{stopped=true;clearInterval(timer)}
  },[id,period,retry])
  const rows=data?.bars||[], max=Math.max(...rows.map(r=>r[2])), min=Math.min(...rows.map(r=>r[3]))

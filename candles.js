@@ -1,4 +1,5 @@
-import { fetchJson } from './network.js'
+import { geckoRead } from './gecko.js'
+import { pool as db } from './cloud.js'
 import { validAddress } from './solana.js'
 const addr = /^0x[a-f0-9]{40}$/i
 const root = 'https://api.geckoterminal.com/api/v2/networks/'
@@ -24,12 +25,23 @@ export async function candles(q,lookup){
   const key=id+':'+period
   const old=cache.get(key)
   if(old?.until>Date.now())return old.task
-  if(active>=4)throw Error('请稍后再试')
+  const fresh=period==='day'?900000:240000
+  const fallback=()=>{const prior=recent.get(key);return prior && Date.now()-prior.at<86400000?{...prior,stale:true}:{bars:[]}}
+  if(active>=4)return fallback()
   active++
   const task=(async()=>{
+    if(db){
+      const prior=await db.query('select data from mp.market_history where cache_key=$1 and at_ms>$2',[key,Date.now()-86400000]).catch(()=>null)
+      const value=prior?.rows[0]?.data
+      if(value?.id===id && value.period===period && value.bars?.length){
+        if(recent.size>=256)recent.delete(recent.keys().next().value)
+        recent.set(key,value)
+        if(Date.now()-value.at<fresh)return {...value,cached:true}
+      }
+    }
     const network=evm?'x-layer':'solana'
     const prefix=root+network+'/'
-    const read=url=>fetchJson(url,{signal:AbortSignal.timeout(5500)})
+    const read=url=>geckoRead(url,true)
     const pools=new Set()
     if(id==='0x1ec639bd0da5b45b63f2939fc9b9bf3c36aa98bb')pools.add('0x59a94ded8ad2943992a2df652d26762dbe269834')
     if(recent.has(key))pools.add(recent.get(key).pool)
@@ -45,22 +57,24 @@ export async function candles(q,lookup){
       try{
         const data=await read(prefix+'pools/'+pool+'/ohlcv/'+period+'?aggregate=1&limit=48')
         const bars=parseBars(data,id)
-        if(bars.length)return {bars,pool,at:Date.now(),network}
+        if(bars.length)return {bars,pool,at:Date.now(),network,id,period}
       }catch{}
     }
     return {bars:[]}
   })().catch(()=>({bars:[]})).then(result=>{
     if(result.bars.length){
       if(recent.size>=256)recent.delete(recent.keys().next().value)
+      if(!result.cached && db){
+        db.query('insert into mp.market_history values ($1,$2,$3) on conflict(cache_key) do update set data=excluded.data,at_ms=excluded.at_ms where mp.market_history.at_ms<excluded.at_ms',[key,result.at,result]).catch(()=>console.warn('行情缓存写入延迟'))
+      }
       recent.set(key,result)
       return result
     }
-    const prior=recent.get(key)
     const entry=cache.get(key)
-    if(entry)entry.until=Date.now()+12000
-    return prior && Date.now()-prior.at<86400000 ? {...prior,stale:true}:result
+    if(entry)entry.until=Date.now()+60000
+    return fallback()
   }).finally(()=>active--)
   if(cache.size>=256)cache.delete(cache.keys().next().value)
-  cache.set(key,{task,until:Date.now()+60000})
+  cache.set(key,{task,until:Date.now()+fresh})
   return task
 }

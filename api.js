@@ -1,6 +1,7 @@
 import { browse, remember } from './library.js'
 import { cat } from './metrics.js'
 import { native } from './native.js'
+import {geckoRead} from './gecko.js'
 import { candles } from './candles.js'
 import { marketQuote } from './library.js'
 import { coverage } from './coverage.js'
@@ -33,8 +34,8 @@ async function read(url) {
   const old = cache.get(url)
   if (old?.until > Date.now()) return old.task
   if (cache.size >= 64) cache.delete(cache.keys().next().value)
-  const task = fetchJson(url)
-  cache.set(url, { task, until: Date.now() + 20000 })
+  const task = url.startsWith(gecko) ? geckoRead(url) : fetchJson(url)
+  cache.set(url, { task, until: Date.now() + (url.startsWith(gecko)?120000:20000) })
   try {
     return await task
   } catch (error) {

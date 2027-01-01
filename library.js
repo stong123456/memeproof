@@ -54,7 +54,8 @@ async function file(digest) {
 }
 export function parseQuote(html, token) {
   const str = html.match(/appContext\s*=\s*parseData\(("(?:[^"\\]|\\.)*")/)?.[1]
-  const q = JSON.parse(JSON.parse(str)).appContext.initialProps.latestInfo
+  const props = JSON.parse(JSON.parse(str)).appContext.initialProps
+  const q = props.latestInfo
   const evm = token.startsWith('0x')
   if (
     evm
@@ -62,8 +63,10 @@ export function parseQuote(html, token) {
       : String(q.chainId) !== '501' || q.tokenContractAddress !== token
   )
     throw Error()
+  const overview=props.overViewInfo?.data
   const img = imageSources(q.tokenLogoUrl || q.tokenLargeLogoUrl)[0]
   return {
+    profile:evm?publicProfile(overview,q):undefined,
     img,
     symbol: typeof q.tokenSymbol==='string'?q.tokenSymbol.slice(0,80):undefined,
     name: typeof q.tokenName==='string'?q.tokenName.slice(0,160):undefined,
@@ -102,4 +105,18 @@ export async function marketQuote(token) {
   if (cache.size >= 128) cache.delete(cache.keys().next().value)
   cache.set(token, { task, until: Date.now() + 60000 })
   return task
+}
+
+function publicProfile(v,q){
+  const parts=[v?.socialMedia,v?.tokenThirdPartInfo,v?.basicInfo,q.tokenThirdPartInfo]
+  const fields={}
+  function visit(o,level){
+    if(!o || typeof o!=='object' || level>3)return
+    for(const [k,val] of Object.entries(o)){
+      if(typeof val==='string' && val && /^(description|desc|tokenDesc|tokenDescription|introduction|twitter|twitterUrl|xUrl|website|websiteUrl|officialWebsite|telegram|telegramUrl|socialUrl|link|url|about|projectDesc)$/i.test(k)) fields[k]=val.slice(0,3500)
+      else if(typeof val==='object')visit(val,level+1)
+    }
+  }
+  parts.forEach(p=>visit(p,0))
+  return fields
 }
