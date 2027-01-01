@@ -10,6 +10,10 @@ const routes = {
   library: (q) => !q,
   original: (q) => digest.test(q),
   quote: (q) => digest.test(q),
+  candles: q => {
+    const [id,period,...rest]=q.split(':')
+    return !rest.length && ['hour','day'].includes(period) && (address.test(id)||validAddress(id))
+  },
   market: (q) => address.test(q) || validAddress(q),
   native: (q) => address.test(q),
   okx: (q) => !q,
@@ -147,7 +151,7 @@ export function apiHandler({
       return send(413, { error: '请求过大' })
     const costly =
       req.method === 'POST' ||
-      ['native', 'dna', 'passport', 'alertproof', 'statement', 'anchor', 'report', 'proof'].includes(name) ||
+      ['candles', 'native', 'dna', 'passport', 'alertproof', 'statement', 'anchor', 'report', 'proof'].includes(name) ||
       (name === 'claims' && q)
     const release = acquire(clientAddress(req, trustCloudflare), costly ? 12 : 1)
     if (!release) {

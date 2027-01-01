@@ -65,6 +65,9 @@ export function parseQuote(html, token) {
   const img = imageSources(q.tokenLogoUrl || q.tokenLargeLogoUrl)[0]
   return {
     img,
+    symbol: typeof q.tokenSymbol==='string'?q.tokenSymbol.slice(0,80):undefined,
+    name: typeof q.tokenName==='string'?q.tokenName.slice(0,160):undefined,
+    top10: marketNumber(q.top10HoldAmountPercentage),
     holders: marketNumber(q.holders),
     liquidity: marketNumber(q.liquidity),
     changes: [q.change5M,q.change1H,q.change4H,q.change].map(n =>

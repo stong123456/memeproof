@@ -1,0 +1,19 @@
+export function reputation(q,claims=[]){
+  const points = (n,max,scale)=>Number.isFinite(n)&&n>=0 ? Math.round(max*Math.min(1,Math.log10(1+n)/Math.log10(1+scale))) : null
+  const top=q?.top10
+  const factors=[
+    ['持有分布',Number.isFinite(top)&&top>=0&&top<=100?Math.round(40*(1-top/100)):null,40,'前十持仓 '+(top==null?'未知':top.toFixed(2)+'%')],
+    ['流动性',points(q?.liquidity,30,1000000),30,'100 万美元封顶'],
+    ['持有人',points(q?.holders,30,10000),30,'1 万地址封顶']
+  ]
+  const structure=factors.some(f=>f[1]==null)?null:factors.reduce((s,f)=>s+f[1],0)
+  const unique=new Map()
+  for(const c of claims){
+    if(!c.quote||!['按期完成','逾期完成','未达标'].includes(c.status))continue
+    const key=c.quote.trim()+'|'+c.kind
+    unique.set(key,unique.has(key)&&unique.get(key)!==c.status?'争议中':c.status)
+  }
+  const settled=[...unique.values()].filter(s=>s!=='争议中')
+  const delivery=settled.length>=3?Math.round(100*settled.reduce((s,v)=>s+(v==='按期完成'?1:v==='逾期完成' ? 0.5 : 0),0)/settled.length):null
+  return {structure,factors,delivery,count:settled.length,score:structure==null||delivery==null?null:Math.round(.4*structure+.6*delivery)}
+}

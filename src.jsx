@@ -4,6 +4,7 @@ import { Explore, PumpGuide, Ecosystem } from './Guide.jsx'
 import { Native } from './Intel.jsx'
 import { Stats } from './Stats.jsx'
 import { MarketPanel, MarketLine, useMarket } from './Market.jsx'
+import { ChartPanel, Reputation } from './Detail.jsx'
 import { Heat } from './Heat.jsx'
 import WalletLogin from './WalletLogin.jsx'
 import { inspectReceipt, checkFingerprint } from './receipt.js'
@@ -104,41 +105,11 @@ function TokenIcon({ p }) {
     </span>
   )
 }
-function Proof({ id }) {
-  const [r, set] = state(null)
-  effect(() => {
-    get('proof?q=' + encodeURIComponent(id))
-      .then(set)
-      .catch(() => set(false))
-  }, [id])
-  return (
-    <div className="proof">
-      <b>链上核对</b>
-      {!r ? (
-        <p>{r === null ? '正在读取主网…' : '节点暂未返回可核实的记录。'}</p>
-      ) : r.height ? (
-        <p>
-          X Layer 区块 #{r.height} · 已读取合约代码 {r.size} 字节。仅确认合约存在。
-        </p>
-      ) : (
-        <>
-          <p>
-            增发权限　{r.mint === null ? '已撤销' : r.mint}
-            <br />
-            冻结权限　{r.freeze === null ? '已撤销' : (r.freeze ?? '未知')}
-          </p>
-          <a target="_blank" rel="noreferrer" href={'https://solscan.io/token/' + id}>
-            Solana · Slot {r.slot} ↗
-          </a>
-        </>
-      )}
-    </div>
-  )
-}
-function Claims({ id, tick, verify }) {
+function Claims({ id, tick, verify, onEvidence }) {
   const [data, set] = state(null)
   effect(() => {
     let stop = false
+    onEvidence(null)
     get('statement?q=' + encodeURIComponent(id))
       .then((a) => {
         if (stop) return
@@ -155,6 +126,7 @@ function Claims({ id, tick, verify }) {
           !Array.isArray(snapshot.samples)
         )
           throw Error('凭证与代币不匹配')
+        onEvidence({id,claims:snapshot.claims})
         set({
           receipt: a.receipt,
           claims: snapshot.claims,
@@ -228,6 +200,12 @@ function Claims({ id, tick, verify }) {
     </div>
   )
 }
+const tokenPath = id => '/token/'+(id.startsWith('0x')?'xlayer/'+id.toLowerCase():'solana/'+id)
+function fromPath(){
+  const id=location.pathname.split('/')[3]
+  if(!id || !location.pathname.startsWith('/token/'))return null
+  return {id:id.startsWith('0x')?id.toLowerCase():id,shared:true,symbol:short(id),chain:id.startsWith('0x')?'X Layer':'Solana'}
+}
 function App() {
   const [wallet, session] = state(undefined)
   const [verifying, verify] = state(null)
@@ -238,7 +216,7 @@ function App() {
     [page, go] = state('首页'),
     [q, type] = state(''),
     [results, show] = state([]),
-    [selected, open] = state(null),
+    [selected, selectToken] = state(fromPath),
     [msg, say] = state(''),
     [guestSaved, guestSave] = local('saved', []),
     [guestNotes, guestWrite] = local('notes', []),
@@ -300,8 +278,34 @@ function App() {
       return () => clearTimeout(i)
     }
   }, [msg])
+  const [evidence,setEvidence]=state(null)
+  const [facts,setFacts]=state(null)
+  effect(()=>{
+    if(!selected || selected.archive)return
+    let cancelled=false
+    const id=selected.id
+    get('proof?q='+encodeURIComponent(id)).then(value=>{if(!cancelled)setFacts({id,value})}).catch(()=>{if(!cancelled)setFacts({id,value:false})})
+    return ()=>{cancelled=true}
+  },[selected?.id,selected?.archive])
+  const [quoteRef,quote]=useMarket(selected?.id,!!selected && !selected.archive,true)
+  function open(token){
+    if(token?.id?.startsWith('0x'))token={...token,id:token.id.toLowerCase()}
+    if(token?.id && !token.archive && /^(0x[a-fA-F0-9]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/.test(token.id)){
+      if(location.pathname!==tokenPath(token.id)) history.pushState({detail:true},'',tokenPath(token.id))
+      window.scrollTo(0,0)
+    }else if(!token && location.pathname.startsWith('/token/')){
+      if(history.state?.detail){history.back();return}
+      history.replaceState(null,'','/')
+    }
+    selectToken(token)
+  }
+  effect(()=>{
+    const pop=()=>selectToken(fromPath())
+    window.addEventListener('popstate',pop)
+    return ()=>window.removeEventListener('popstate',pop)
+  },[])
   function nav(p) {
-    history.replaceState(null, '', location.pathname + (p === 'MemeLeague' ? '#league' : ''))
+    history.replaceState(null, '', '/' + (p === 'MemeLeague' ? '#league' : ''))
     searchId.current++
     lookup(false)
     go(p)
@@ -311,16 +315,17 @@ function App() {
     window.scrollTo(0, 0)
   }
   effect(() => {
-    const id = new URLSearchParams(location.search).get('project')
+    const id = fromPath()?null:new URLSearchParams(location.search).get('project')
     if (id && /^(0x[a-fA-F0-9]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/.test(id)) {
       type(id)
+      history.replaceState(null,'','/')
       open({ id, shared: true, symbol: short(id), chain: id.startsWith('0x') ? 'X Layer' : 'Solana' })
     }
     if (location.hash === '#verify') verify(true)
     if (location.hash === '#league') go('MemeLeague')
   }, [])
   effect(() => {
-    document.body.style.overflow = selected || verifying ? 'hidden' : ''
+    document.body.style.overflow = selected?.archive || verifying ? 'hidden' : ''
   }, [selected, verifying])
   async function search(e) {
     e.preventDefault()
@@ -455,8 +460,9 @@ function App() {
   }
   const home = page === '首页',
     match = selected && all.find(a => a.id === selected.id),
-    p = selected?.shared ? match || selected : selected && match && !selected.archive
+    p = selected?.shared ? match || {...selected,symbol:quote?.symbol || selected.symbol,name:quote?.name,img:quote?.img,price:quote?.price,cap:quote?.cap,volume:quote?.volume} : selected && match && !selected.archive
       ? {...match, ...selected, img:selected.img || match.img} : selected
+  effect(()=>{ document.title=p ? p.symbol+' · '+p.chain+' | MemeProof' : 'MemeProof · 查承诺，看兑现' },[p?.symbol,p?.chain])
   const watched = saved.map((s) => all.find((a) => a.id === s.id) || { ...s, cap: null, volume: null })
   const activeX = uniqueMarkets([...(errors.okx ? [] : db.okx?.rows || []), ...xPools]).filter(discoverable)
     .sort((a,b)=> (b.volume1h ?? -1)-(a.volume1h ?? -1) || (b.volume ?? -1)-(a.volume ?? -1))
@@ -497,6 +503,7 @@ function App() {
           <WalletLogin address={wallet} update={session} />
         </div>
       </header>
+      <div className="mp-site-body" hidden={!!p && !p.archive}>
       {page === '我的关注' && banner}
       <Alerts
         key={wallet || 'guest'}
@@ -687,17 +694,17 @@ function App() {
       )}
       {home && <Explore verify={verify} />}
       <footer>memeproof.fun　·　每分钟尝试刷新　·　历史履约无法保证投资安全</footer>
+      </div>
       {verifying && <Verifier initial={verifying === true ? null : verifying} close={() => verify(null)} />}
       {p && (
-        <div className="shade" onMouseDown={(e) => e.target === e.currentTarget && open(null)}>
-          <article role="dialog" aria-modal="true">
+        <div className={p.archive ? "shade" : "mp-detail"} onMouseDown={(e) => p.archive && e.target === e.currentTarget && open(null)}>
+          {!p.archive && <div className="row trail"><button onClick={()=>open(null)}>← 返回列表</button><b>{p.id.startsWith('0x')?'X Layer · 196':'Solana'} / 代币档案</b><button onClick={()=>copy(location.origin+tokenPath(p.id))}>分享档案 <Share2 size={15}/></button></div>}
+          <article key={p.id} ref={quoteRef} role={p.archive?'dialog':'main'} aria-modal={p.archive || undefined}>
             <div className="row">
               <Avatar key={p.id} p={p} />
               <h2>{p.symbol}</h2>
               {star(p)}
-              <button aria-label="关闭档案" onClick={() => open(null)}>
-                <X />
-              </button>
+              {p.archive && <button aria-label="关闭档案" onClick={() => open(null)}><X /></button>}
             </div>
             {p.archive ? (
               <Evidence verify={verify} key={p.archive} id={p.id} archive={p.archive} />
@@ -712,16 +719,8 @@ function App() {
                   {p.id}
                   <Copy size={16} />
                 </button>
-                <div className="numbers">
-                  <div>
-                    市值<b>{usd(p.cap)}</b>
-                  </div>
-                  <div>
-                    {p.volume == null && p.volume1h != null ? '1h 交易量' : '24h 交易量'}
-                    <b>{usd(p.volume ?? p.volume1h)}</b>
-                  </div>
-                </div>
-                <MarketPanel key={p.id} p={p} usd={usd} />
+                <div className="mp-columns"><ChartPanel key={p.id} id={p.id}/><MarketPanel key={'market'+p.id} p={p} usd={usd} /></div>
+                <Reputation proof={facts?.id===p.id?facts.value:null} id={p.id} quote={quote} claims={evidence?.id===p.id?evidence.claims:[]}/>
                 {p.claim && <p>社区申领时间 {time(p.claim)} · 权限移交待核实</p>}
                 {p.description && (
                   <>
@@ -748,7 +747,7 @@ function App() {
                       创建交易 ↗
                     </a>
                   )}
-                  <button onClick={() => copy(location.origin + '/?project=' + encodeURIComponent(p.id))}>
+                  <button onClick={() => copy(location.origin + tokenPath(p.id))}>
                     <Share2 size={16} />
                     复制分享
                   </button>
@@ -760,14 +759,14 @@ function App() {
                 {p.id.startsWith('0x') ? (
                   <p>X Layer 项目尚无自动声明来源。</p>
                 ) : (
-                  <Claims verify={verify} key={p.id} id={p.id} tick={db.claims?.checked} />
+                  <Claims onEvidence={setEvidence} verify={verify} key={p.id} id={p.id} tick={db.claims?.checked} />
                 )}{' '}
                 {!p.id.startsWith('0x') && <Evidence verify={verify} key={'ev' + p.id} id={p.id} />}
                 {!p.id.startsWith('0x') && <DNA key={'dna' + p.id} id={p.id} verify={verify} />}
                 {p.id.startsWith('0x') ? (
                   <Native key={p.id} id={p.id} verify={verify} />
                 ) : (
-                  <Proof key={p.id} id={p.id} />
+                  null
                 )}
                 <h3>个人记录</h3>
                 {banner}

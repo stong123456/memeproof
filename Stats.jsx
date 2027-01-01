@@ -221,7 +221,7 @@ function Specimen({ m, verify, copy, Avatar, usd, time }) {
         <Avatar p={{ id: token, symbol, img: quote.img }} />
         <div>
           <small>{cat ? 'X Layer · 原生资产' : 'Pump.fun · Solana'}</small>
-          <h3>{symbol}</h3>
+          <h3><a href={'/token/'+(cat?'xlayer/':'solana/')+token}>{symbol} ↗</a></h3>
         </div>
         <span>{tx ? '✓ 已确认' : '回执待核对'}</span>
       </div>

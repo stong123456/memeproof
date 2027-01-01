@@ -1,6 +1,7 @@
 import { browse, remember } from './library.js'
 import { cat } from './metrics.js'
 import { native } from './native.js'
+import { candles } from './candles.js'
 import { marketQuote } from './library.js'
 import { coverage } from './coverage.js'
 import { okxMarket } from './okx.js'
@@ -46,6 +47,10 @@ const dex = 'https://api.dexscreener.com/'
 const gecko = 'https://api.geckoterminal.com/api/v2/networks/x-layer/'
 
 async function api(path, q, local = false) {
+  if (path === 'candles') return candles(q, async id=>{
+    const rows=(await coverage()).rows.filter(p=>p.id===id && p.pool)
+    return rows.length?rows:api('search',id)
+  })
   if (path === 'market') return marketQuote(q)
   if (path === 'coverage') return coverage()
   if (path === 'okx') return okxMarket()
