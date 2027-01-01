@@ -187,7 +187,7 @@ export function Alerts({ wallet, saved, notes, verify, open, active, nav }) {
         <Bell /> Promise Alert · 承诺提醒
       </h3>
       <p>
-        关注 Pump.fun 项目后跟踪简介、可获取的 X 公告和创建者近期签名减仓。个人截止日按北京时间当晚结束，提前
+        关注 X Layer 项目后跟踪公开简介、可读取的关联 X 原帖与合约条件变化。Pump.fun 另跟踪创建者近期签名减仓。个人截止日按北京时间当晚结束，提前
         24 小时提醒。站内每分钟刷新，服务休眠或来源受限可能漏报。
       </p>
       {!wallet ? (
@@ -204,7 +204,7 @@ export function Alerts({ wallet, saved, notes, verify, open, active, nav }) {
             </summary>
             {data.coverage.map((x) => (
               <p key={x.mint}>
-                {saved.find((p) => p.id === x.mint)?.symbol || x.mint} ·{' '}
+                {saved.find((p) => p.id === x.mint || (x.mint.startsWith('0x') && p.id.toLowerCase()===x.mint))?.symbol || x.mint} ·{' '}
                 {x.checked ? time(x.checked) : '等待首次采样或来源暂不可用'}{' '}
                 {x.limited ? ' · X 覆盖有限' : ''} {x.errors?.join('、')}
               </p>
@@ -240,7 +240,7 @@ export function Alerts({ wallet, saved, notes, verify, open, active, nav }) {
               <button
                 onClick={() =>
                   open(
-                    saved.find((x) => x.id === e.mint) || {
+                    saved.find((x) => x.id === e.mint || (e.mint.startsWith('0x') && x.id.toLowerCase()===e.mint)) || {
                       id: e.mint,
                       symbol: e.symbol,
                       chain: e.mint.startsWith('0x') ? 'X Layer' : 'Solana',

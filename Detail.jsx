@@ -21,7 +21,8 @@ export function ChartPanel({id}){
  <div className="row"><b>Mini K 线 · USD</b>{['hour','day'].map(k=><button key={k} aria-pressed={k===period} onClick={()=>{if(k!==period){point(null);set(null);choose(k)}}}>{k==='hour'?'1 小时':'1 天'}</button>)}</div>
  {!current?<p>{data?'暂无可核对的交易池 K 线。':'正在核对交易池与代币地址…'}{data&&<button onClick={()=>{set(null);again(retry+1)}}>重试</button>}</p>:<>
  <small>{data.stale?'上游暂不可用 · 历史缓存':'行情采集'} · {new Date(data.at).toLocaleString('zh-CN')}</small>
- <p>{new Date(current[0]*1000).toLocaleString('zh-CN')} · 成交额 ${fmt(current[5])}</p>
+ {data.sampled&&<small>OKX 现价采样 · 非逐笔行情，仅含有采样的时段，无成交量。</small>}
+ <p>{new Date(current[0]*1000).toLocaleString('zh-CN')}{!data.sampled&&' · 成交额 $'+fmt(current[5])}</p>
  <div className="ohlc">{['开','高','低','收'].map((s,i)=><span key={s}>{s} {fmt(current[i+1])}</span>)}</div>
  <svg role="img" aria-label="美元价格蜡烛图及成交额" viewBox="0 0 600 250" onPointerLeave={()=>point(null)} onPointerMove={e=>{const rect=e.currentTarget.getBoundingClientRect();point(Math.max(0,Math.floor((e.clientX-rect.left)*600/rect.width/step)))}}>
  {[12,70,128,186,244].map(v=><path key={v} stroke="#e2ddd2" d={'M0 '+v+'h600'}/>)}
@@ -34,7 +35,7 @@ export function ChartPanel({id}){
   <rect x={x-step*.31} width={step*.62} y={244-40*v/peak} height={40*v/peak} opacity=".48" stroke="none"/>
   </g>})}</svg>
  <small>低 ${fmt(min)} · 高 ${fmt(max)} · {rows.length} 根 · 最新一根可能未收盘</small>
- <a href={'https://www.geckoterminal.com/'+data.network+'/pools/'+data.pool} target="_blank" rel="noreferrer">GeckoTerminal · 池 {data.pool.slice(0,7)}…{data.pool.slice(-5)} ↗</a>
+ {!data.sampled&&<a href={'https://www.geckoterminal.com/'+data.network+'/pools/'+data.pool} target="_blank" rel="noreferrer">GeckoTerminal · 池 {data.pool.slice(0,7)}…{data.pool.slice(-5)} ↗</a>}
  </>}
  </section>
 }
@@ -52,7 +53,7 @@ export function Reputation({quote,claims,proof,id}){
  </div>
  <p>可判定履约 {r.count} 条 · {r.count<3?'至少 3 条才计算履约和总分。未核实不算违约。':'仅统计已判定的独立承诺。'}</p>
  <p>{quote?.top10>=50?'前十地址持有过半，建议核对池子、销毁地址和大户身份。':quote?.liquidity!=null && quote.liquidity<10000?'流动性不足 1 万美元，成交价格可能大幅偏离报价。':'市场结构只反映持仓和流动性，不能证明项目方守信。'}</p>
- <details><summary>评分依据与局限</summary><p>总分 = 履约 60% + 市场结构 40%。按期、逾期、未达标分别按 100、50、0 计分，仅使用已验签声明。X Layer 暂无自动履约判定。签名只证明记录完整。</p>
+ <details><summary>评分依据与局限</summary><p>总分 = 履约 60% + 市场结构 40%。按期、逾期、未达标分别按 100、50、0 计分，仅使用已验签声明。X Layer 仅按明确期限的链上状态条件判定，同一条件和截止时刻只计一次。签名只证明记录完整。</p>
  <p>OKX 前十地址以外持仓比例 × 40，流动性和持有人各按 log(1+实际值) / log(1+封顶值) × 30，分项取整。大户可能包含交易池，地址数不等于人数。实验性指标，不代表安全或投资建议。</p></details>
  </section>
 }

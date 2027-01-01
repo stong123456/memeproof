@@ -2,6 +2,7 @@ import { browse, remember } from './library.js'
 import { cat } from './metrics.js'
 import { native } from './native.js'
 import {geckoRead} from './gecko.js'
+import { layerPromises } from './layer.js'
 import { candles } from './candles.js'
 import { marketQuote } from './library.js'
 import { coverage } from './coverage.js'
@@ -52,6 +53,7 @@ async function api(path, q, local = false) {
     const rows=(await coverage()).rows.filter(p=>p.id===id && p.pool)
     return rows.length?rows:api('search',id)
   })
+  if (path === 'layer') return layerPromises(q.toLowerCase(),rpc)
   if (path === 'market') return marketQuote(q)
   if (path === 'coverage') return coverage()
   if (path === 'okx') return okxMarket()
@@ -213,6 +215,11 @@ export function startApi(server, local = false) {
       .catch(() => console.warn('样本计数暂不可用'))
   if (accountPool && process.env.RENDER_SERVICE_ID) {
     Promise.all([remember(cat), remember(featured)]).catch(() => console.warn('案例登记失败'))
+    const prune=()=>accountPool.query('delete from mp.market_history where at_ms<$1',[Date.now()-86400000]).catch(()=>{})
+    prune()
+    const cleanup=setInterval(prune,3600000)
+    cleanup.unref()
+    server?.once('close',()=>clearInterval(cleanup))
     const clean = () =>
       accountPool
         .query(
@@ -230,6 +237,16 @@ export function startApi(server, local = false) {
     rpc: solana,
   })
   if (accountPool) {
+    let index=0
+    const warm=async()=>{
+      const rows=(await okxMarket()).rows
+      const ids=rows.length?rows.map(p=>p.id):['0x1ec639bd0da5b45b63f2939fc9b9bf3c36aa98bb']
+      const token=ids[index++%ids.length]
+      await api('layer',token)
+    }
+    const timer=setInterval(()=>warm().catch(()=>{}),60000)
+    timer.unref()
+    server?.once('close',()=>clearInterval(timer))
     const poll = () => sweep(api).catch(() => console.warn('提醒采集失败'))
     poll()
     const alerts = setInterval(poll, 60000)

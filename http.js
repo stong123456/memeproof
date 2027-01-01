@@ -15,6 +15,7 @@ const routes = {
     return !rest.length && ['hour','day'].includes(period) && (address.test(id)||validAddress(id))
   },
   market: (q) => address.test(q) || validAddress(q),
+  layer: q=>address.test(q),
   native: (q) => address.test(q),
   okx: (q) => !q,
   dna: validAddress,
@@ -151,7 +152,7 @@ export function apiHandler({
       return send(413, { error: '请求过大' })
     const costly =
       req.method === 'POST' ||
-      ['candles', 'native', 'dna', 'passport', 'alertproof', 'statement', 'anchor', 'report', 'proof'].includes(name) ||
+      ['layer','candles', 'native', 'dna', 'passport', 'alertproof', 'statement', 'anchor', 'report', 'proof'].includes(name) ||
       (name === 'claims' && q)
     const release = acquire(clientAddress(req, trustCloudflare), costly ? 12 : 1)
     if (!release) {

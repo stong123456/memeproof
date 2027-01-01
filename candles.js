@@ -1,3 +1,4 @@
+import {sampled} from './samples.js'
 import { geckoRead } from './gecko.js'
 import { pool as db } from './cloud.js'
 import { validAddress } from './solana.js'
@@ -61,7 +62,7 @@ export async function candles(q,lookup){
       }catch{}
     }
     return {bars:[]}
-  })().catch(()=>({bars:[]})).then(result=>{
+  })().catch(()=>({bars:[]})).then(async result=>{
     if(result.bars.length){
       if(recent.size>=256)recent.delete(recent.keys().next().value)
       if(!result.cached && db){
@@ -72,7 +73,10 @@ export async function candles(q,lookup){
     }
     const entry=cache.get(key)
     if(entry)entry.until=Date.now()+60000
-    return fallback()
+    const prior=fallback()
+    if(prior.at && Date.now()-prior.at<fresh*2)return prior
+    const alternative=await sampled(id,period).catch(()=>null)
+    return alternative && (!prior.at || alternative.at>prior.at)?alternative:prior
   }).finally(()=>active--)
   if(cache.size>=256)cache.delete(cache.keys().next().value)
   cache.set(key,{task,until:Date.now()+fresh})

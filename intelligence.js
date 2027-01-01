@@ -1,3 +1,7 @@
+import { observation } from './layer.js'
+const layerId=id=>/^0x[0-9a-f]{40}$/i.test(id)
+const normalize=id=>layerId(id)?id.toLowerCase():id
+const monitored=id=>layerId(id)||validAddress(id)
 import { createHash } from 'node:crypto'
 import { pool } from './cloud.js'
 import { currentWallet } from './auth.js'
@@ -118,6 +122,13 @@ export function changes(prev, s) {
   }
 }
 async function scan(api, row) {
+  if(layerId(row.mint)){
+    const s=JSON.parse((await api('layer',row.mint)).payload)
+    if(s.token!==row.mint || s.chain!==196 || s.checked<=row.body?.checked || (!s.state&&!s.profileRead))return
+    const body=observation(row.body,s)
+    await pool.query('update mp.observations set body=$2 where mint=$1 and scanned=$3',[row.mint,body,row.scanned])
+    return
+  }
   const s = JSON.parse((await api('report', row.mint)).payload)
   if (
     s.mint !== row.mint ||
@@ -159,7 +170,7 @@ export async function sweep(api) {
   const result = await pool.query(
     "select distinct x->>'id' mint from mp.profiles cross join lateral jsonb_array_elements(saved) x",
   )
-  const ids = result.rows.map((r) => r.mint).filter(validAddress)
+  const ids = [...new Set(result.rows.map((r) => normalize(r.mint)).filter(monitored))]
   if (!ids.length) return
   await pool.query(
     "insert into mp.observations select unnest($1::text[]),0,'{}'::jsonb on conflict do nothing",
@@ -175,7 +186,7 @@ export async function sweep(api) {
 export function inbox(saved, notes, rows, now) {
   const events = []
   function due(id, c, source) {
-    if (c.deadline && c.deadline - day <= now && now < c.deadline && c.status !== '状态已核实')
+    if (c.deadline && c.deadline - day <= now && now < c.deadline && !['状态已核实','按期完成','逾期完成'].includes(c.status))
       events.push({
         mint: id,
         at: c.deadline - day,
@@ -188,14 +199,14 @@ export function inbox(saved, notes, rows, now) {
   for (const n of notes) due(n.id, { quote: n.text, deadline: Date.parse(n.date + 'T23:59:59+08:00') }, n.url)
   for (const { mint, body } of rows) {
     for (const event of body.events || []) events.push({ ...event, mint })
-    for (const c of body.claims || []) due(mint, c, 'https://pump.fun/coin/' + mint)
+    for (const c of body.claims || []) due(mint, c, c.source || 'https://pump.fun/coin/' + mint)
     for (const [url, t] of Object.entries(body.posts || {}))
       if (!t.missing) for (const c of t.claims) due(mint, c, url)
   }
   return events
     .sort((a, b) => b.at - a.at)
     .slice(0, 60)
-    .map((e) => ({ ...e, symbol: saved.find((x) => x.id === e.mint)?.symbol || e.mint.slice(0, 7) }))
+    .map((e) => ({ ...e, symbol: saved.find((x) => normalize(x.id) === e.mint)?.symbol || e.mint.slice(0, 7) }))
 }
 export async function personal(req, send, name, league) {
   const address = currentWallet(req)
@@ -217,7 +228,7 @@ export async function personal(req, send, name, league) {
   const { saved, notes, read_at } = (
     await pool.query('select saved,notes,read_at from mp.profiles where player=$1', [player])
   ).rows[0] || { saved: [], notes: [], read_at: 0 }
-  const ids = saved.map((p) => p.id).filter(validAddress)
+  const ids = saved.map((p) => normalize(p.id)).filter(monitored)
   const { rows } = await pool.query('select mint,body from mp.observations where mint=any($1::text[])', [ids])
   const events = inbox(saved, notes, rows, checked)
   const coverage = ids.map((mint) => {

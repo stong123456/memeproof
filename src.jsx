@@ -757,7 +757,7 @@ function App() {
                 )}
                 <h3>承诺追踪</h3>
                 {p.id.startsWith('0x') ? (
-                  <p>X Layer 项目尚无自动声明来源。</p>
+                  <LayerClaims key={p.id} id={p.id} verify={verify} onEvidence={setEvidence}/>
                 ) : (
                   <Claims onEvidence={setEvidence} verify={verify} key={p.id} id={p.id} tick={db.claims?.checked} />
                 )}{' '}
@@ -833,3 +833,35 @@ createRoot(document.querySelector('#root')).render(
     <App />
   </AppBoundary>,
 )
+function LayerClaims({id,verify,onEvidence}){
+ const [value,set]=state(null)
+ effect(()=>{
+  let stopped=false
+  onEvidence(null)
+  const load=async()=>{
+    try{
+      const receipt=await get('layer?q='+id)
+      const {snapshot:s,fingerprint}=inspectReceipt(receipt)
+      checkFingerprint(fingerprint,import.meta.env.VITE_MEMEPROOF_TRUSTED_FINGERPRINT)
+      if(s.kind!=='statement'||s.chain!==196||s.token!==id.toLowerCase()||!Array.isArray(s.claims))throw Error()
+      if(!stopped){set({s,receipt});onEvidence({id,claims:s.claims})}
+    }catch{if(!stopped){set(false);onEvidence(null)}}
+  }
+  load()
+  const t=setInterval(()=>{if(!document.hidden)load()},185000)
+  return ()=>{stopped=true;clearInterval(t)}
+ },[id])
+ if(!value)return <p>{value===null?'正在比对 X Layer 合约与公开声明…':'暂时无法核实声明签名或地址，不计入评分。'}</p>
+ const {s,receipt}=value
+ return <div className="audit">
+ <div className="row"><b>X Layer · 公开声明</b><button onClick={()=>verify(receipt)}>查看签名凭证</button></div>
+ <p>{time(s.checked)} · ML-DSA-65 本地验签通过</p>
+ <a href={s.source} target="_blank" rel="noreferrer">OKX 合约资料 ↗</a>{' '}
+ {safe(s.twitter)&&<a target="_blank" rel="noreferrer" href={s.twitter}>关联 X ↗</a>}
+ {s.description&&<blockquote>{s.description}</blockquote>}
+ <p>{!s.profileRead?'项目资料暂不可用。':''}本次读取 {s.posts} 条含该合约地址的关联原帖。关联账号不代表已核实项目方身份。仅截止前已收录、明确标注 UTC 期限且能核对截止区块的原帖参与履约判定。</p>
+ {s.state?<p>主网 #{s.state.height} · 供应量 {s.state.supply??'未知'} · owner() {s.state.owner??'未返回'} · paused() {s.state.resume==null?'未知':String(s.state.resume)}</p>:<p>合约读取暂缺，本轮不推断履约。</p>}
+ {!s.claims.length&&<p>当前资料中未识别到支持核验的承诺。关注后可接收新增声明提醒。</p>}
+ {s.claims.map((c,i)=><div className="finding" key={i}><b>{c.kind}</b> <mark>{c.status}</mark><blockquote>{c.quote}</blockquote><p>{c.reason}</p>{c.deadline&&<p>截止 {time(c.deadline)}</p>}<a href={c.source} target="_blank" rel="noreferrer">核对原文 ↗</a></div>)}
+ </div>
+}

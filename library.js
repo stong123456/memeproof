@@ -1,3 +1,4 @@
+import {sample} from './samples.js'
 import { pool } from './cloud.js'
 import { cat, featured } from './metrics.js'
 import { inspectReceipt } from './receipt.js'
@@ -99,7 +100,7 @@ export async function marketQuote(token) {
   if (active >= 5) return {}
   active++
   const task = fetchText(url,{signal:AbortSignal.timeout(5000)})
-    .then((html) => parseQuote(html, token))
+    .then((html) => {const q=parseQuote(html, token);sample(token,q);return q})
     .catch(() => ({}))
     .finally(() => active--)
   if (cache.size >= 128) cache.delete(cache.keys().next().value)

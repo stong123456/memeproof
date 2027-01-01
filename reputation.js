@@ -10,7 +10,7 @@ export function reputation(q,claims=[]){
   const unique=new Map()
   for(const c of claims){
     if(!c.quote||!['按期完成','逾期完成','未达标'].includes(c.status))continue
-    const key=c.quote.trim()+'|'+c.kind
+    const key=c.criterion || c.quote.trim()+'|'+c.kind
     unique.set(key,unique.has(key)&&unique.get(key)!==c.status?'争议中':c.status)
   }
   const settled=[...unique.values()].filter(s=>s!=='争议中')
