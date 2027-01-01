@@ -20,3 +20,6 @@
 .bb-token{gap:5px}
 .bb-token .avatar{width:27px;height:27px}
 }
+.bb-period{margin-top:12px}
+#buybacks details[open]{max-height:340px;overflow:auto}
+@media(max-width:520px){.bb-period button{font-size:12px;padding:7px 8px}}

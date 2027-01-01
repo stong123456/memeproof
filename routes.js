@@ -145,6 +145,8 @@ export async function accountRoute(f,token,logs,height,rpc,decimals,pairIndex){
    const [actor,side,input,amount,a,b]=words(trade)
    const [delta,out]=words(swapLog)
    if(actor!==BigInt(router)||asset!==BigInt(token)||side!==1n||to!==BigInt(dead)||min>burn||burn!==out||out!==amount||!paid||paid!==BigInt(tx.value)||paid!==input||paid!==a+b-BigInt.asIntN(256,delta))return f
+   const auth=await attestIssuer(tx,rpc).catch(()=>null)
+   if(auth)return {...f,...auth,kind:'发行钱包回购转黑洞',input:fmt(paid),method:'付款地址 '+tx.from+' 与创建交易发起人及发行事件记录一致。'+(auth.feeTx?'该地址此前领取 '+auth.claimed+' OKB，已核对扣除网络费后的余额变化。':'此前的费用领取暂未核实。')+'余额混用，不能据此确认资金批次、控制人或 0.4% 承诺兑现。'}
    return {...f,accounted:true,walletPaid:fmt(paid),method:'钱包 '+tx.from+' 支付 '+fmt(paid)+' OKB，净兑换与费用合计一致，所得直接转入黑洞。未验证项目方身份及手续费归属。'}
  }
  if(f.kind==='路由回购转黑洞'){
@@ -169,4 +171,39 @@ export async function accountRoute(f,token,logs,height,rpc,decimals,pairIndex){
    return {...f,accounted:true,method:'池期初实际余额 '+formatUnits(start,decimals)+'，上次记录储备 '+formatUnits(prev,decimals)+'。转出后同步储备 '+formatUnits(sync,decimals)+'，实际余额减少量与黑洞转入一致。已核对同笔其他进出及区块前后池余额。没有回购证明。'}
  }
  return f
+}
+
+const launch='0x29c96f6ae5c18e9141043405b950911eea940b31ca9161fc9feb8ca6dd963ef1'
+const ixIssuer='0x9d3a623954f5590232deb5bae565a6b5ec1a107e'
+const ixToken='0x8d03584c698edd8bb9e53491158dbfe328460838'
+async function canonical(tx,rpc){
+ const r=await rpc('eth_getTransactionReceipt',[tx])
+ if(r?.status!=='0x1'||r.transactionHash!==tx||r.from!==ixIssuer)throw Error('issuer')
+ const b=await rpc('eth_getBlockByNumber',[r.blockNumber,false])
+ if(b.hash!==r.blockHash||!b.transactions.includes(tx))throw Error('block')
+ return {...r,logs:r.logs.filter(l=>!l.removed&&l.transactionHash===tx&&l.blockHash===b.hash)}
+}
+export async function attestIssuer(tx,rpc){
+ if(tx.from!==ixIssuer)return
+ const r=await canonical(launch,rpc)
+ if(r.to!=='0xd8661274b6b7e4c576a18cbd797f7727d73608e4'||Number(r.blockNumber)>=Number(tx.blockNumber))return
+ const feeContract='0xe6962a9523ae386c231b195892f0c6cd478ae8ec'
+ const launchEvent=r.logs.find(l=>l.address===r.to&&l.topics[0]==='0x007b16cc82f94a7dc872a4114e53c6806206408caa86a6a0f7ce9dff1ba06000'&&l.topics[1]===pad(ixToken)&&l.topics[2]===pad(ixIssuer))
+ if(words(launchEvent)[1]!==BigInt(ixIssuer)||!r.logs.some(l=>l.address===ixToken&&l.topics[0]===transfer&&l.topics[1]===zero&&l.topics[2]===pad(feeContract)))return
+ const identity={issuer:ixIssuer,launch}
+ try{
+  const topic='0x7c3342e42617562e39a7e6b635c6f1113d521f93db678f79b2573ab6ab506e41'
+  const height=Number(tx.blockNumber)
+  const hits=await rpc('eth_getLogs',[{address:feeContract,topics:[topic,pad(ixToken),pad(ixIssuer),zero],fromBlock:hex(height-100),toBlock:hex(height-1)}])
+  const last=hits.filter(l=>!l.removed).sort((a,b)=>Number(b.blockNumber)-Number(a.blockNumber))[0]
+  if(!last)return identity
+  const fee=await canonical(last.transactionHash,rpc)
+  if(fee.to!==feeContract||Number(fee.blockNumber)>=height)return identity
+  const event=fee.logs.find(l=>l.address===feeContract&&l.topics[0]===topic&&l.topics[1]===pad(ixToken)&&l.topics[2]===pad(ixIssuer)&&l.topics[3]===zero)
+  const [recipient,amount]=words(event)
+  if(recipient!==BigInt(ixIssuer)||!(amount>0n)||!fee.logs.some(l=>l.address===manager&&l.topics[0]===credit&&l.topics[1]===pad(feeContract)&&l.topics[2]===zero&&l.topics[3]===zero&&words(l)[1]===amount))return identity
+  const [start,end]=await Promise.all([hex(Number(fee.blockNumber)-1),fee.blockNumber].map(h=>rpc('eth_getBalance',[ixIssuer,h])))
+  if(BigInt(end)-BigInt(start)+BigInt(fee.gasUsed)*BigInt(fee.effectiveGasPrice)+BigInt(fee.l1Fee||0)!==amount)return identity
+  return {...identity,feeTx:fee.transactionHash,claimed:formatUnits(amount,18)}
+ }catch{return identity}
 }

@@ -37,7 +37,7 @@ export function universe(rpc){
  return pending
 }
 async function refresh(rpc){
- const term=['WOKB','XDOG','XLayer','XENO','PotatoSwap','OKB','X Layer','xcat'][page++%8]
+ const term=['WOKB','XDOG','XLayer','XENO','PotatoSwap','OKB','X Layer','xcat','FADE','IXG','KADRO','DOGEX','X0100','TRUX','XLIQ','QORBIT'][page++%16]
  const [ok,pools,dex,range]=await Promise.all([okxMarket(),coverage(),fetchJson('https://api.dexscreener.com/latest/dex/search?q='+encodeURIComponent(term),{signal:AbortSignal.timeout(4500)}).catch(()=>null),
  (async()=>{
  if(Number(await rpc('eth_chainId'))!==196)throw Error()

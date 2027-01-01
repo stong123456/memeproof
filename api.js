@@ -1,3 +1,4 @@
+import {indexFlows} from './flow-history.js'
 import {buybacks} from './buybacks.js'
 import {universe} from './universe.js'
 import { browse, remember } from './library.js'
@@ -56,7 +57,7 @@ async function api(path, q, local = false) {
     const rows=(await coverage()).rows.filter(p=>p.id===id && p.pool)
     return rows.length?rows:api('search',id)
   })
-  if(path==='buybacks')return buybacks(accountPool)
+  if(path==='buybacks')return buybacks(accountPool,q||'24h')
   if(path==='universe')return universe(rpc)
   if(path==='action'){
     const [id,txid]=q.split(':')
@@ -246,6 +247,11 @@ export function startApi(server, local = false) {
     rpc: solana,
   })
   if (accountPool) {
+    const scanHistory=()=>indexFlows(accountPool,rpc).catch(()=>console.warn('History scan will retry'))
+    const backfill=setInterval(scanHistory,60000)
+    backfill.unref()
+    server?.once('close',()=>clearInterval(backfill))
+    scanHistory()
     let index=0
     const warm=async()=>{
       const {rows,hits}=await universe(rpc)

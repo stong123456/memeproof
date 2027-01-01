@@ -1,3 +1,4 @@
+import {archive} from './flow-history.js'
 import {seeds} from './routes.js'
 import {fade,feeHashes,mechanism} from './fee-flow.js'
 import {hints} from './universe.js'
@@ -87,6 +88,7 @@ export function layerPromises(id,rpc){
  const task=collect(id,rpc).then(async receipt=>{
    const s=JSON.parse(receipt.payload)
    if(pool && (s.profileRead || s.state)){
+     await archive(pool,id,s.symbol,s.claims).catch(()=>console.warn("Flow archive unavailable"))
      const prior=await pool.query('select body from mp.observations where mint=$1',[id]).catch(()=>null)
      if(prior){
        const body=observation(prior.rows[0]?.body,s)
@@ -170,7 +172,7 @@ async function collect(id,rpc){
  }
  const priorFlows=earlier.filter(c=>c.mechanism)
  for(const tx of seeds[id]||[]){
-   if(!priorFlows.some(c=>c.txid===tx&&(id===fade?c.buyback!=null:c.checkedPath>=2&&(!["池内转黑洞","兑换后转黑洞"].includes(c.kind)||c.accounted))))hashes.add(tx)
+   if(!priorFlows.some(c=>c.txid===tx&&(id!=='0x8d03584c698edd8bb9e53491158dbfe328460838'||c.feeTx)&&(id===fade?c.buyback!=null:c.checkedPath>=2&&(!["池内转黑洞","兑换后转黑洞"].includes(c.kind)||c.accounted))))hashes.add(tx)
  }
  for(const c of priorFlows)if((c.buyback&&!c.exact&&!c.reconciled&&id===fade)||(!c.accounted&&['钩子回购转黑洞','路由回购转黑洞','钩子转黑洞','池内转黑洞'].includes(c.kind)&&seeds[id]&&c.at>Date.now()-86400000))hashes.add(c.txid)
  const records=[]
@@ -210,6 +212,7 @@ export function observation(prev,s){
  for(const c of current){
    const before=old.find(x=>key(x)===key(c))
    if(!before)add(c.mechanism?(s.symbol||'FADE')+' · '+c.kind+' · '+c.status:'X Layer · 新增公开声明',c.quote,c.source)
+   else if(c.feeTx&&!before.feeTx)add("发行钱包 · 费用领取已核对",c.reason,c.source)
    else if(c.accounted&&!before.accounted)add((s.symbol||"X Layer")+" · 资金对账更新",c.reason,c.source)
    else if(c.reconciled&&!before.reconciled)add('FADE · 已核对上期留存',c.reason,c.source)
    else if(before.status!==c.status)add('核验更新 · '+c.status,c.quote+' '+c.reason,c.source)

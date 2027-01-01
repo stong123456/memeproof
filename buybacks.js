@@ -20,7 +20,7 @@ export function aggregate(rows){
   if(!/^0x[a-f0-9]{40}$/.test(id)||typeof symbol!=='string'||!symbol.trim()||!discoverable({symbol}))continue
   for(const c of body.claims||[]){
    if(c.token!==id||!c.mechanism||!/^0x[a-f0-9]{64}$/.test(c.txid)||!/^0x[a-f0-9]{64}$/.test(c.blockHash)||!Number.isSafeInteger(c.block)||!(c.at>0&&Number.isSafeInteger(c.at)))continue
-   const buy=c.buyback===true&&c.status==='链路已核实'&&['手续费回购转黑洞','钩子回购转黑洞','路由回购转黑洞'].includes(c.kind)
+   const buy=c.buyback===true&&c.status==='链路已核实'&&['发行钱包回购转黑洞','手续费回购转黑洞','钩子回购转黑洞','路由回购转黑洞'].includes(c.kind)
    if(!buy&&!(c.buyback===false&&c.accounted&&c.status==='仅转入已核实'))continue
    // Earlier signed observations only stored amounts inside the generated quote.
    const amount=units(c.amount??c.quote?.match(/转入黑洞 ([\d.]+) (?:枚|FADE)$/)?.[1])
@@ -29,22 +29,32 @@ export function aggregate(rows){
    const key=id+buy
    if(!groups.has(key))groups.set(key,{id,symbol:symbol.slice(0,40),buy,rows:new Map()})
    const g=groups.get(key)
-   g.rows.set(c.txid,{txid:c.txid,block:c.block,at:c.at,amount:formatUnits(amount,18),paid:buy?formatUnits(paid,18):null,walletPaid:c.walletPaid,kind:c.kind})
+   g.rows.set(c.txid,{txid:c.txid,block:c.block,at:c.at,amount:formatUnits(amount,18),paid:buy?formatUnits(paid,18):null,launch:c.launch,feeTx:c.feeTx,walletPaid:c.walletPaid,kind:c.kind})
   }
  }
  const result=[]
  for(const g of groups.values()){
-  const rows=[...g.rows.values()].sort((a,b)=>b.block-a.block).slice(0,12)
+  const rows=[...g.rows.values()].sort((a,b)=>b.block-a.block)
   const sum=k=>formatUnits(rows.reduce((s,r)=>s+units(r[k]),0n),18)
   result.push({...g,rows,amount:sum('amount'),paid:g.buy?sum('paid'):null})
  }
  return result.sort((a,b)=>a.buy!==b.buy?Number(b.buy)-Number(a.buy):a.paid===b.paid?b.rows[0].at-a.rows[0].at:units(a.paid)>units(b.paid)?-1:1)
 }
-let cache
-export async function buybacks(pool){
+const cache=new Map()
+export function since(period,at){
+ const days={'24h':1,'7d':7,'30d':30,all:null}[period]
+ if(days===undefined)throw Error('period')
+ return days===null?0:at-days*86400000
+}
+export async function buybacks(pool,period){
  if(!pool)throw Error('storage unavailable')
- if(cache?.until>Date.now())return cache.task
- const task=pool.query("select mint,jsonb_build_object('claims',body->'claims','symbol',body->'symbol') body from mp.observations where mint like '0x%' and body->'claims' @> '[{\"mechanism\":true}]'::jsonb").then(({rows})=>({at:Date.now(),rows:aggregate(rows)}))
- cache={task,until:Date.now()+45000}
+ const at=Date.now(),from=since(period,at)
+ if(cache.get(period)?.until>at)return cache.get(period).task
+ const task=pool.query("select mint,jsonb_build_object('claims',jsonb_agg(claim),'symbol',max(symbol)) body from mp.flow_history where at_ms between $1 and $2 group by mint",[from,at]).then(({rows})=>{
+  const result=aggregate(rows)
+  const earliest=result.reduce((n,g)=>Math.min(n,g.rows.at(-1).at),at)
+  return {at,earliest,period,rows:result}
+ })
+ cache.set(period,{task,until:at+45000})
  return task
 }

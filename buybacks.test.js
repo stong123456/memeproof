@@ -17,3 +17,16 @@ test('legacy quote, malformed and unrelated receipts',()=>{
  assert.equal(run([legacy])[0].paid,'0.23')
  assert.equal(run([{...tx(1),token:'other'},{...tx(2),txid:'fake'},{...tx(3),input:'NaN'}]).length,0)
 })
+import {since} from './buybacks.js'
+import {route} from './http.js'
+test('history exceeds 12 receipts and windows use rolling timestamps',()=>{
+ const rows=run(Array.from({length:25},(_,i)=>tx(i+1)))
+ assert.equal(rows[0].rows.length,25)
+ assert.equal(rows[0].paid,'2.5')
+ const at=45*86400000
+ for(const [period,n] of [['24h',1],['7d',7],['30d',30],['all',45]]){
+  assert.equal(since(period,at),at-n*86400000)
+  assert.equal(route('GET','/buybacks?q='+period).name,'buybacks')
+ }
+ assert.equal(route('GET','/buybacks?q=bad').error,400)
+})
