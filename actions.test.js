@@ -60,3 +60,15 @@ test('fee flow samples stay independent of deadline delivery and alerts deduplic
  assert.equal(observation(a,s).events.length,a.events.length)
  assert.equal(inbox([{id:fade}],[],[{mint:fade,body:a}],5).filter(e=>e.title.includes('FADE')).length,3)
 })
+test('unattributed transfers never score and reconciled carry counts only once',()=>{
+ const records=[1,2,3].map(i=>({txid:word(i),height:i,time:i,blockHash:word(i+3),facts:[{kind:'池内转黑洞',amount:'1'}]}))
+ const q={top10:30,holders:1000,liquidity:100000}
+ assert.equal(reputation(q,mechanism(records,[])).observedScore,null)
+ for(const r of records)Object.assign(r.facts[0],{kind:'手续费回购转黑洞',reconciled:true,sourceTx:word(r.height+200)})
+ const claims=mechanism(records,[])
+ const result=reputation(q,claims)
+ assert.equal(result.mechanism,100)
+ assert.equal(result.score,null)
+ assert.equal(result.carried,3)
+ assert.equal(reputation(q,claims.map(c=>({...c,sourceTx:null}))).carried,0)
+})

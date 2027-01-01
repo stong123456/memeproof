@@ -42,8 +42,8 @@ export function ChartPanel({id}){
 export function Reputation({quote,claims,proof,id}){
  const r=reputation(quote,claims)
  return <section className="mp-rep">
- <div className="row"><b>项目信誉评分</b><strong>{r.score==null?'总分待核实':r.score+' / 100'}</strong></div>
- {r.samples>0&&<div className="mp-observed"><b>回购机制综合观察分 {r.observedScore??'—'} / 100</b><p>已核实 {r.samples} 笔回购转黑洞，{r.matched} 笔当次费用分配与回购支出完全一致。机制分 {r.mechanism??'—'}。</p><details><summary>如何计算？</summary><p>最近最多 12 笔匹配链路的样本，至少 3 笔。机制分由已核实的兑换与转黑洞链路占 50 分，金额一致比例占 50 分。观察分由机制分 60% 和市场结构 40% 组成。未覆盖所有收费交易，不能据此判断承诺兑现率或总供应减少。</p></details></div>}
+ <div className="row"><b>项目信誉评分</b><strong>{r.score==null?(r.observedScore==null?'总分待核实':'机制综合 '+r.observedScore+' / 100'):r.score+' / 100'}</strong></div>
+ {r.samples>0&&<div className="mp-observed"><b>回购资金核对</b><p>已核实 {r.samples} 笔回购转黑洞，{r.matched} 笔当次费用分配与回购支出完全一致，{r.carried} 笔由早期留存补足，其余 {r.samples-r.matched-r.carried} 笔未核实全部资金来源。机制分 {r.mechanism??'—'}。</p><details><summary>如何计算？</summary><p>最近最多 12 笔匹配链路的样本，至少 3 笔。机制分由已核实的兑换与转黑洞链路占 50 分，当次金额一致或留存对账成功的比例占 50 分。机制综合分由机制分 60% 和市场结构 40% 组成。未覆盖所有收费交易，不能据此判断承诺兑现率或总供应减少。</p></details></div>}
  <div className="score-pair"><b>市场结构 <em>{r.structure??'—'}</em> / 100</b><b>承诺履约 <em>{r.delivery??'—'}</em> / 100</b></div>
  {r.factors.map(([name,value,max,tip])=><div className="factor" key={name}><span>{name}</span><meter min="0" max={max} value={value??0}/><span>{value??'—'} / {max}</span><small>{tip}</small></div>)}
  <div className="mp-observed">
@@ -52,9 +52,9 @@ export function Reputation({quote,claims,proof,id}){
  proof===false?'主网暂未返回可核实记录':'正在核对主网…'}
  {claims.length>0&&<p>已验签记录 {claims.length} 条，其中 {claims.filter(c=>c.status==='状态已核实').length} 条已核实当前状态。状态核实不等于按期履约。</p>}
  </div>
- <p>可判定履约 {r.count} 条 · {r.count<3?'至少 3 条才计算履约和总分。未核实不算违约。':'仅统计已判定的独立承诺。'}</p>
+ <p>可判定履约 {r.count} 条 · {r.count<3?'至少 3 条才计算承诺履约总分。机制分独立计算。未核实不算违约。':'仅统计已判定的独立承诺。'}</p>
  <p>{quote?.top10>=50?'前十地址持有过半，建议核对池子、销毁地址和大户身份。':quote?.liquidity!=null && quote.liquidity<10000?'流动性不足 1 万美元，成交价格可能大幅偏离报价。':'市场结构只反映持仓和流动性，不能证明项目方守信。'}</p>
- <details><summary>评分依据与局限</summary><p>总分 = 履约 60% + 市场结构 40%。按期、逾期、未达标分别按 100、50、0 计分，仅使用已验签声明。X Layer 仅按明确期限的链上状态条件判定，同一条件和截止时刻只计一次。签名只证明记录完整。</p>
+ <details><summary>评分依据与局限</summary><p>承诺履约总分 = 履约 60% + 市场结构 40%。按期、逾期、未达标分别按 100、50、0 计分，仅使用已验签声明。X Layer 仅按明确期限的链上状态条件判定，同一条件和截止时刻只计一次。签名只证明记录完整。</p>
  <p>OKX 前十地址以外持仓比例 × 40，流动性和持有人各按 log(1+实际值) / log(1+封顶值) × 30，分项取整。大户可能包含交易池，地址数不等于人数。实验性指标，不代表安全或投资建议。</p></details>
  </section>
 }

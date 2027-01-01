@@ -69,13 +69,18 @@ export async function feeHashes(state,rpc){
  const parts=await Promise.all([0,100,200].map(offset=>rpc('eth_getLogs',[{address:controller,topics:[sequence[7][1],pad(fade)],fromBlock:hex(end-offset-99),toBlock:hex(end-offset)}]).catch(()=>[])))
  return parts.flat().filter(l=>!l.removed).map(l=>l.transactionHash).reverse().slice(0,3)
 }
-export function mechanism(records,old){
- const prior=new Map(old.filter(c=>c.mechanism&&c.token===fade).map(c=>[c.txid,c]))
+export function mechanism(records,old,token=fade){
+ const prior=new Map(old.filter(c=>c.mechanism&&c.token===token).map(c=>[c.txid,c]))
  for(const r of records){
-   const f=r.facts.find(f=>f.kind==='手续费回购转黑洞')
+   if(r.token&&r.token!==token)continue
+   const f=r.facts.find(f=>f.kind.endsWith('转黑洞'))
    if(!f)continue
-   prior.set(r.txid,{token:fade,kind:f.kind,mechanism:true,txid:r.txid,block:r.height,blockHash:r.blockHash,at:r.time,exact:f.exact,
-    source:'https://www.oklink.com/x-layer/tx/'+r.txid,status:'链路已核实',quote:'分配 '+f.allocated+' OKB · 支出 '+f.input+' OKB · 回购并转入黑洞 '+f.amount+' FADE',reason:f.method})
+   const buyback=['手续费回购转黑洞','钩子回购转黑洞','路由回购转黑洞'].includes(f.kind)
+   const prev=prior.get(r.txid)
+   if(prev?.reconciled&&!f.reconciled&&prev.blockHash===r.blockHash)continue
+   const quote=(f.allocated?'分配 '+f.allocated+' OKB · ':'')+(f.input?'支出 '+f.input+' OKB · ':'')+(buyback?'回购并':'')+'转入黑洞 '+f.amount+(token===fade?' FADE':' 枚')
+   prior.set(r.txid,{token,kind:f.kind,mechanism:true,buyback,txid:r.txid,block:r.height,blockHash:r.blockHash,at:r.time,exact:f.exact,reconciled:f.reconciled,sourceTx:f.sourceTx,
+    source:'https://www.oklink.com/x-layer/tx/'+r.txid,status:buyback?'链路已核实':'仅转入已核实',quote,reason:f.method})
  }
  return [...prior.values()].sort((a,b)=>b.block-a.block).slice(0,12)
 }

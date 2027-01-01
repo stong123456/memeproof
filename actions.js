@@ -1,3 +1,4 @@
+import {detect,reconcile} from './routes.js'
 import {feeFlow} from './fee-flow.js'
 import {Interface,id as hash,formatUnits,parseUnits} from 'ethers'
 const zero='0x'+'0'.repeat(40)
@@ -68,7 +69,14 @@ export async function inspectTx(token,txid,rpc){
  }
  if((await rpc('eth_getBlockByNumber',[r.blockNumber,false])).hash!==block.hash)throw Error('区块已变更')
  const flow=feeFlow(token,logs)
- if(flow)facts.push(flow)
+ if(flow)facts.push(await reconcile(flow,txid,Number(r.blockNumber),rpc).catch(()=>flow))
+ else {
+   const route=detect(token,logs,Number(decimals))
+   if(route?.kind==='池内转黑洞'){
+     const pair=await Promise.all(['token0','token1'].map(k=>call(route.from,k)))
+     if(pair.includes(token)&&pair.every(Boolean)&&pair[0]!==pair[1])facts.push(route)
+   }else if(route)facts.push(route)
+ }
  return {token,txid,sender,height:Number(r.blockNumber),blockHash:block.hash,time:when,decimals:Number(decimals),facts,transfers:moves.length}
 }
 export function actionRule(text){

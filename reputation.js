@@ -15,9 +15,10 @@ export function reputation(q,claims=[]){
   }
   const settled=[...unique.values()].filter(s=>s!=='争议中')
   const delivery=settled.length>=3?Math.round(100*settled.reduce((s,v)=>s+(v==='按期完成'?1:v==='逾期完成' ? 0.5 : 0),0)/settled.length):null
-  const flows=[...new Map(claims.filter(c=>c.mechanism&&c.status==='链路已核实'&&c.txid&&c.blockHash).map(c=>[c.txid,c])).values()]
+  const flows=[...new Map(claims.filter(c=>c.mechanism&&c.buyback!==false&&c.status==='链路已核实'&&c.txid&&c.blockHash).map(c=>[c.txid,c])).values()]
   const matched=flows.filter(c=>c.exact).length
-  const mechanism=flows.length>=3?Math.round(50+50*matched/flows.length):null
+  const carried=flows.filter(c=>!c.exact&&c.reconciled&&c.sourceTx).length
+  const mechanism=flows.length>=3?Math.round(50+50*(matched+carried)/flows.length):null
   const observedScore=structure==null||mechanism==null?null:Math.round(.4*structure+.6*mechanism)
-  return {structure,factors,delivery,mechanism,matched,samples:flows.length,observedScore,count:settled.length,score:structure==null||delivery==null?null:Math.round(.4*structure+.6*delivery)}
+  return {structure,factors,delivery,mechanism,matched,carried,samples:flows.length,observedScore,count:settled.length,score:structure==null||delivery==null?null:Math.round(.4*structure+.6*delivery)}
 }

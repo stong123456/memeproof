@@ -1,0 +1,111 @@
+import {formatUnits,parseUnits} from 'ethers'
+export const seeds={
+  "0x2d75a31e7aa5149b4fd9633472640c083629fade": [
+    "0xd400895e4a0af25f5965d3b17464e64a27ad6d146f456813ff9e6c0cdae8a566",
+    "0x34a4ab7125ee8e4b21eaa0710a29a9302053dbdea60537b7914dd607955c3ad7",
+    "0xd93d88dd3367d42fde32094375ba7fe66d84514c39766a33ebdceec24959e871",
+    "0x696d56ed7bdb6ed1d2397ae6274d634c2f396ba45b4fc1b2a3dd1d3781187402",
+    "0x256e61c01992f1b882c08983ea6d76ccce98612636637431014c61f21d6f0fe8",
+    "0xc1deb22097073a9b114e08bb61fd59f7499581f74cff1fa4ce72e34b25373bc9"
+  ],
+  "0x1540fda908099716b6225ebe977c74d93fc40100": [
+    "0x8d92266f6e7896d55df87ee378d7333d5122562ddfa6d87bb80ae05a911dc0c5",
+    "0x4e791d94159ad9e1dbfa24e83425fb96cf3161c2146b0f15034fe4533669f260",
+    "0x130ba9f35ce212ec20762b23c121a53a234cd35eccc50be80cf43ef91dae96b9"
+  ],
+  "0xc32161dfd159739e44375388cb89af82f8d1bcfe": [
+    "0x6feada0be13eac0804e3cb61688c66c8d7260379437cec6b6d7bb04c62499bca"
+  ],
+  "0x7ad96ef5d96e6489bb503b7e7d5dc4041f3d0196": [
+    "0xb31d8e058450bda65e7f7e3670aa5bb1bcc0e7bb402e12ca66ca81eb1a3be48c",
+    "0xddaf9384d6c2b2f3363d86660222732eb09ccbee563f18df9a4a39919dcae422",
+    "0xcabe6c0c81e57bec63a3da469b4516f906b00a1e95473f2b65b218100c9bfc01",
+    "0xe94be8a9e5e2d5950893122e010cdce782336e80ed71203902db7f4d15f78d31"
+  ],
+  "0x49bd55f18672d97d571637df8a30da9623204b99": [
+    "0x9cd2c907e703e079613c50ef01f632f5005caa54be4f47465659fc5a26297679"
+  ],
+  "0x7c0b40c4ebb4ae4dab7b82f2173cd90ff6666666": [
+    "0xad2c22f7b076cc3d99c255b955cce8e4f23c48c9d0ebf247d10a462ca8cdff31"
+  ],
+  "0x8d03584c698edd8bb9e53491158dbfe328460838": [
+    "0xee22d1303a6ede966a4447a18ea7902c8de5b305a99f5ead2fb4d47db3616fc4"
+  ]
+}
+const sources={
+  "0xd400895e4a0af25f5965d3b17464e64a27ad6d146f456813ff9e6c0cdae8a566": "0x7e4d9e66a76fd476728cc6f66fb29ff9d54ffa59527908e7313c0cf00cd05cc1",
+  "0x34a4ab7125ee8e4b21eaa0710a29a9302053dbdea60537b7914dd607955c3ad7": "0xa89c88ce5f4420bc34374197ac0874d589f030e5634220a67a71af466b92e28e",
+  "0xd93d88dd3367d42fde32094375ba7fe66d84514c39766a33ebdceec24959e871": "0xd95f7432d3f3b103f1f8d6edd72648ee4c5aab0425a2ebe3a20aee1e23649eb1",
+  "0x256e61c01992f1b882c08983ea6d76ccce98612636637431014c61f21d6f0fe8": "0xc3811eb52bc7908902d9ef4b3ac41affa157560ea825f45020ef0d87a34d26b9"
+}
+const pad=a=>'0x'+a.slice(2).padStart(64,'0')
+const zero=pad('0x0'),dead=pad('0xdead')
+const manager='0x360e68faccca8ca495c1b759fd9eee466db9fb32'
+const swap='0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f'
+const transfer='0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef'
+const credit='0x1b3d7edb2e9c0b0e7c525b20aaaef0f5940d2ed71663c7d39266ecafac728859'
+const words=l=>l?.data&&/^0x(?:[a-f0-9]{64})+$/.test(l.data)?l.data.slice(2).match(/.{64}/g).map(w=>BigInt('0x'+w)):[]
+const hex=n=>'0x'+n.toString(16)
+const ctrl='0xbc051a13ed3f8a45c85d4fca5a06bba63114d6db'
+export async function reconcile(f,tx,height,rpc){
+ if(f.exact)return f
+ const gap=parseUnits(f.input,18)-parseUnits(f.allocated,18)
+ if(gap<=0n)return f
+ const topic='0x22514265b5fb0bd8542ba18da00ccde26bf6b9c32d210330f08c9fc11307884b'
+ const balance=async h=>{const b=await rpc('eth_getBalance',[ctrl,hex(h)]);if(!/^0x[a-f0-9]+$/.test(b))throw Error();return BigInt(b)}
+ let src=sources[tx]
+ if(!src){
+  for(const offset of [0,100,200]){
+   const logs=await rpc('eth_getLogs',[{address:ctrl,topics:[topic,zero],fromBlock:hex(height-offset-100),toBlock:hex(height-offset-1)}])
+   src=logs.find(l=>!l.removed&&words(l)[0]===gap)?.transactionHash
+   if(src)break
+  }
+ }
+ if(!src)return f
+ const r=await rpc('eth_getTransactionReceipt',[src])
+ const n=Number(r.blockNumber)
+ if(r.status!=='0x1'||r.transactionHash!==src||r.to!==ctrl||!(n<height))return f
+ const [b,pre,post,start,end]=await Promise.all([rpc('eth_getBlockByNumber',[r.blockNumber,false]),balance(n-1),balance(n),balance(height-1),balance(height)])
+ if(b.hash!==r.blockHash||!b.transactions.includes(src)||pre!==0n||post!==gap||start!==gap||end!==0n)return f
+ const logs=r.logs.filter(l=>l.blockHash===b.hash&&l.transactionHash===src&&!l.removed)
+ const [a,x,y]=words(logs.find(l=>l.address===ctrl&&l.topics[0]===topic&&l.topics[1]===zero))
+ const [currency,total]=words(logs.find(l=>l.address==='0x76cf0d15aab6776f18df66bc2a620f3b0323691e'&&l.topics[0]==='0x1aeeb3a81f4213dd4ab85ce98bab3619f506ad776875b1361d275055156842f5'&&l.topics[1]===pad(ctrl)))
+ if(a!==gap||currency!==0n||total!==a+x+y)return f
+ return {...f,reconciled:true,sourceTx:src,sourceBlock:n,carry:formatUnits(gap,18),method:'早期分配 #'+n+' 留存 '+formatUnits(gap,18)+' OKB，与回购前余额及本次差额一致，回购区块结束余额为零。按区块净额核对，未追踪区块内所有内部调用。'}
+}
+export function detect(token,logs,decimals){
+ const burns=logs.filter(l=>l.address===token&&l.topics[0]===transfer&&l.topics[2]===dead&&l.topics.length===3&&words(l).length===1)
+ if(burns.length!==1)return
+ const burn=burns[0],out=words(burn)[0],from='0x'+burn.topics[1].slice(-40)
+ if(!out)return
+ const base={amount:formatUnits(out,decimals),from,to:'0x'+dead.slice(-40),direct:false}
+ const find=(address,event,test=()=>true)=>logs.find(l=>l.address===address&&l.topics[0]===event&&test(l))
+ if(from!==manager){
+  const sync=logs[logs.indexOf(burn)+1]
+  if(sync?.address===from&&sync.topics[0]==='0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1'&&words(sync).length===2)
+    return {...base,kind:'池内转黑洞',method:'转出后紧接同地址储备同步，未证明回购。'}
+  return
+ }
+ const s=find(manager,swap,l=>words(l)[1]===out&&words(l).length===6&&logs.indexOf(l)<logs.indexOf(burn))
+ if(s){
+  const cost=-BigInt.asIntN(256,words(s)[0])
+  if(cost<=0n)return
+  const hook='0x191de0cb778aa85c35af385e1fe0ac82bdf6eacc',pool=s.topics[1]
+  const end=find(hook,'0xbca4fa2181041fcf5d4ba2e2807c8cff4fb6ce00a44ebe11fac503bffa6ea221',l=>l.topics[1]===pool&&l.topics[2]===pad(token))
+  const fee=find(hook,'0x47fe458ab7a44e2b9390968dbfe80eecf5d4a91df15ef6cb3433b8d66216eb35',l=>l.topics[1]===pool)
+  const [gross,...parts]=words(fee)
+  const entry=(a,b,n)=>find(manager,credit,l=>l.topics[1]===a&&l.topics[2]===b&&l.topics[3]===zero&&words(l)[0]===BigInt(hook)&&words(l)[1]===n)
+  if(s.topics[2]===pad(hook)&&words(end)[0]===cost&&words(end)[1]===out&&words(end)[3]===BigInt(hook)&&gross>0n&&parts.length===4&&parts.reduce((a,b)=>a+b,0n)===gross&&entry(zero,pad(hook),gross)&&entry(pad(hook),zero,cost))
+   return {...base,kind:'钩子回购转黑洞',input:formatUnits(cost,18),method:'同池手续费分配、钩子扣账、兑换和转黑洞金额已核对。扣账可能来自累计余额，未验证各期归属。'}
+  const h='0xe6962a9523ae386c231b195892f0c6cd478ae8ec',router='0xd8add5a1efd70607543d5df52eda2161d33f353e'
+  const trade=find(h,'0xb426285c5b5aff19571e1707b119c178944655900009a5fd682c1332860d10ec',l=>l.topics[1]===pad(token))
+  const [actor,side,input,bought,a,b]=words(trade)
+  const final=find(router,'0xcc9fb7682a64c3b74bb456f1c50559e6cd256a523872d739d52334f81b711b23',l=>l.topics[1]===pad(token)&&l.topics[2]===zero)
+  if(actor===BigInt(router)&&side===1n&&bought===out&&input===cost+a+b&&s.topics[2]===pad(router)&&words(final)[0]===input&&words(final)[1]===out)
+   return {...base,kind:'路由回购转黑洞',input:formatUnits(input,18),method:'路由支出与净兑换额、两项费用合计一致，兑换所得等量转入黑洞。未核实上游资金来源。'}
+  return {...base,kind:'兑换后转黑洞',method:'兑换输出与转黑洞数量相符，未核实发起方及回购用途。'}
+ }
+ const hook='0xf7f1e3c61d1e1cbd513628689498353c693a03a0'
+ if(find(manager,credit,l=>l.topics[1]===pad(hook)&&l.topics[2]===zero&&l.topics[3]===pad(token)&&words(l)[1]===out)&&find(hook,'0x913c992353dc81b7a8ba31496c484e9b6306bd2f6c509a649a38fdf5e1c953b2',l=>l.topics[1]===dead&&l.topics[2]===pad(token)&&words(l)[0]===out))
+ return {...base,kind:'钩子转黑洞',method:'钩子代币扣账与转黑洞金额一致，未发现对应回购兑换。'}
+}
