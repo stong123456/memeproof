@@ -15,6 +15,7 @@ const routes = {
     return !rest.length && ['hour','day'].includes(period) && (address.test(id)||validAddress(id))
   },
   market: (q) => address.test(q) || validAddress(q),
+  buybacks:q=>!q,
   universe:q=>!q,
   action:q=>/^0x[0-9a-f]{40}:0x[0-9a-f]{64}$/i.test(q),
   layer: q=>address.test(q),

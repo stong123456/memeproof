@@ -170,7 +170,7 @@ async function collect(id,rpc){
  }
  const priorFlows=earlier.filter(c=>c.mechanism)
  for(const tx of seeds[id]||[]){
-   if(!priorFlows.some(c=>c.txid===tx&&(id===fade?c.buyback!=null:c.checkedPath===2&&(c.kind!=="池内转黑洞"||c.accounted))))hashes.add(tx)
+   if(!priorFlows.some(c=>c.txid===tx&&(id===fade?c.buyback!=null:c.checkedPath>=2&&(!["池内转黑洞","兑换后转黑洞"].includes(c.kind)||c.accounted))))hashes.add(tx)
  }
  for(const c of priorFlows)if((c.buyback&&!c.exact&&!c.reconciled&&id===fade)||(!c.accounted&&['钩子回购转黑洞','路由回购转黑洞','钩子转黑洞','池内转黑洞'].includes(c.kind)&&seeds[id]&&c.at>Date.now()-86400000))hashes.add(c.txid)
  const records=[]
@@ -220,7 +220,7 @@ export function observation(prev,s){
  }
  if(prev?.description && s.description && prev.description!==s.description && !events.some(e=>e.title==='公开简介已改写'))add('公开简介已改写',s.description,s.source)
  if(!prev?.checked)add('X Layer · 首次采样',s.description||'已开始核对公开资料和合约状态。',s.source)
- return {checked:s.checked,transactions:[...seen].slice(-100),mentions:mentions.length?mentions:prev?.mentions||[],description:s.description||prev?.description,limited:true,claims:current.slice(0,30),
+ return {symbol:s.symbol||prev?.symbol,checked:s.checked,transactions:[...seen].slice(-100),mentions:mentions.length?mentions:prev?.mentions||[],description:s.description||prev?.description,limited:true,claims:current.slice(0,30),
    errors:[...(!s.profileRead?['资料暂缺']:[]),...(!s.state?['链上读取暂缺']:[])],
    events:[...events,...(prev?.events||[])].slice(0,60)}
 }

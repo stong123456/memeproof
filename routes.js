@@ -25,10 +25,10 @@ export const seeds={
   "0x49bd55f18672d97d571637df8a30da9623204b99": ["0xe0c6a645a8ccbf2ceacdf8ecf76e08d611cd66e50a56a464f380c5d448e17b73","0x282dbd2f8919bc09fe47155596994ec10f3dd9adcf212d3f5d3f9173e94a6221",
     "0x9cd2c907e703e079613c50ef01f632f5005caa54be4f47465659fc5a26297679"
   ],
-  "0x7c0b40c4ebb4ae4dab7b82f2173cd90ff6666666": [
+  "0x7c0b40c4ebb4ae4dab7b82f2173cd90ff6666666": ["0xb0cc288616fe9a25221b26cb3aceeddf1e8bda6391c1a0c267df3daafdba551d","0xa3ba1f860d1e459e64d49225bd735c859af5292bfb111c0d28a6b5e67d84879a",
     "0xad2c22f7b076cc3d99c255b955cce8e4f23c48c9d0ebf247d10a462ca8cdff31"
   ],
-  "0x8d03584c698edd8bb9e53491158dbfe328460838": [
+  "0x8d03584c698edd8bb9e53491158dbfe328460838": ["0x9bd2b44650a024bb80d197e798c903406ef26d516ddddb8cf0a2ddf0e3abbbe0","0xf8f63000c003fcf3ca1d49aec3f467c11545955ace615ab2ba63dcc5a5eb430e",
     "0xee22d1303a6ede966a4447a18ea7902c8de5b305a99f5ead2fb4d47db3616fc4"
   ]
 }
@@ -133,6 +133,19 @@ export async function accountRoute(f,token,logs,height,rpc,decimals,pairIndex){
    return {...f,accounted:true,method:buy?
     '钩子 OKB 账本 · 期初 '+fmt(start)+' + 手续费入账 '+fmt(incoming)+' − 回购扣账 '+fmt(spent)+' = 期末 '+fmt(end)+'。净动用存量 '+fmt(net)+' OKB。手续费含多个分配项，无法区分具体批次。':
     '钩子代币账本 · 期初 '+formatUnits(start,decimals)+' − 转入黑洞 '+f.amount+' = 期末 '+formatUnits(end,decimals)+'。未发现同笔回购。'}
+ }
+ if(f.kind==='兑换后转黑洞'&&token==='0x8d03584c698edd8bb9e53491158dbfe328460838'){
+   const burnLog=logs.find(l=>l.address===token&&l.topics[0]===transfer&&l.topics[2]===dead)
+   const tx=await rpc('eth_getTransactionByHash',[burnLog.transactionHash])
+   const router='0x2327efd99f1cb2a20e534563fc3c8034f7a6cff1'
+   if(tx?.hash!==burnLog.transactionHash||tx.blockHash!==burnLog.blockHash||tx.to!==router||!/^0xc2019d42[a-f0-9]{320}$/.test(tx.input))return f
+   const [asset,paid,min,to]=words({data:'0x'+tx.input.slice(10)})
+   const swapLog=logs.find(l=>l.address===manager&&l.topics[0]===swap&&l.topics[1]==='0x6779430ea2298fe578833d37a22957a817da2792afe56509f25e06ef3ea1ff9d'&&l.topics[2]===pad(router))
+   const trade=logs.find(l=>l.address==='0xe6962a9523ae386c231b195892f0c6cd478ae8ec'&&l.topics[0]==='0xb426285c5b5aff19571e1707b119c178944655900009a5fd682c1332860d10ec'&&l.topics[1]===pad(token)&&l.topics[2]===pad(tx.from))
+   const [actor,side,input,amount,a,b]=words(trade)
+   const [delta,out]=words(swapLog)
+   if(actor!==BigInt(router)||asset!==BigInt(token)||side!==1n||to!==BigInt(dead)||min>burn||burn!==out||out!==amount||!paid||paid!==BigInt(tx.value)||paid!==input||paid!==a+b-BigInt.asIntN(256,delta))return f
+   return {...f,accounted:true,walletPaid:fmt(paid),method:'钱包 '+tx.from+' 支付 '+fmt(paid)+' OKB，净兑换与费用合计一致，所得直接转入黑洞。未验证项目方身份及手续费归属。'}
  }
  if(f.kind==='路由回购转黑洞'){
    const vault='0x13c3a0a8493c02fc5a592330025b0af7d62a0a84',router='0xd8add5a1efd70607543d5df52eda2161d33f353e'

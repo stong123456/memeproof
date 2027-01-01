@@ -1,3 +1,4 @@
+import {buybacks} from './buybacks.js'
 import {universe} from './universe.js'
 import { browse, remember } from './library.js'
 import { cat } from './metrics.js'
@@ -55,6 +56,7 @@ async function api(path, q, local = false) {
     const rows=(await coverage()).rows.filter(p=>p.id===id && p.pool)
     return rows.length?rows:api('search',id)
   })
+  if(path==='buybacks')return buybacks(accountPool)
   if(path==='universe')return universe(rpc)
   if(path==='action'){
     const [id,txid]=q.split(':')

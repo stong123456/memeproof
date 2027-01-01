@@ -19,7 +19,7 @@ export function reputation(q,claims=[]){
   const matched=flows.filter(c=>c.exact).length
   const carried=flows.filter(c=>!c.exact&&c.reconciled&&c.sourceTx).length
   const ledger=flows.filter(c=>!c.exact&&!c.reconciled&&c.accounted).length
-  const transfers=[...new Map(claims.filter(c=>c.mechanism&&c.buyback===false&&c.status==='仅转入已核实'&&['池内转黑洞','钩子转黑洞'].includes(c.kind)&&c.txid&&c.blockHash).map(c=>[c.txid,c])).values()]
+  const transfers=[...new Map(claims.filter(c=>c.mechanism&&c.buyback===false&&c.status==='仅转入已核实'&&['池内转黑洞','钩子转黑洞','兑换后转黑洞'].includes(c.kind)&&c.txid&&c.blockHash).map(c=>[c.txid,c])).values()]
   const balanced=transfers.filter(c=>c.accounted).length
   const transferScore=transfers.length>=3?Math.round(100*balanced/transfers.length):null
   const mechanism=flows.length>=3?Math.round(50+50*(matched+carried+ledger)/flows.length):null

@@ -1,0 +1,22 @@
+#buybacks{margin-top:24px}
+#buybacks .row,#buybacks h2,.bb-token{display:flex;align-items:center;gap:9px}
+#buybacks .row{flex-wrap:wrap}
+.bb-item{border-top:1px solid #dddcd4;padding:14px 0}
+.bb-grid{display:grid;grid-template-columns:1.1fr 1fr 1fr 1fr;gap:12px;align-items:center;font-variant-numeric:tabular-nums}
+.bb-grid:not(:has(>:nth-child(4))){grid-template-columns:2.1fr 1fr 1fr}
+.bb-grid small,#buybacks>small{display:block;color:#615f54;font-size:13px;margin:0 0 5px}
+.bb-grid b,.bb-token strong{font-size:16px;overflow-wrap:anywhere}
+.bb-token>b{background:#ffe026;border:1.5px solid;border-radius:8px;padding:4px 8px}
+.bb-token .avatar{width:36px;height:36px;flex-shrink:0}
+#buybacks details{margin:6px 0 0;font-size:13px}
+#buybacks summary{cursor:pointer;font-weight:700;color:#4d4a40}
+.bb-proof{display:flex;gap:10px 20px;flex-wrap:wrap;background:#f7f6ee;margin-top:5px;padding:9px;border-radius:8px;overflow-wrap:anywhere}
+.bb-proof a,.bb-grid div a{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:760px){
+#buybacks .bb-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 8px}
+.bb-grid:not(:has(>:nth-child(4))) .bb-token{grid-column:1/-1}
+.bb-grid b,.bb-token strong{font-size:14px}
+.bb-grid small{font-size:12px}
+.bb-token{gap:5px}
+.bb-token .avatar{width:27px;height:27px}
+}
