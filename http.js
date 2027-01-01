@@ -10,6 +10,7 @@ const routes = {
   library: (q) => !q,
   original: (q) => digest.test(q),
   quote: (q) => digest.test(q),
+  market: (q) => address.test(q) || validAddress(q),
   native: (q) => address.test(q),
   okx: (q) => !q,
   dna: validAddress,

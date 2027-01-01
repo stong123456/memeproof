@@ -24,3 +24,12 @@ test('quotes reject wrong chain, wrong address and missing price', () => {
   assert.throws(() => parseQuote(html(501), token))
   assert.throws(() => parseQuote(html(196), '0xdead'))
 })
+test('market details preserve losses and zero, unknown intervals remain missing',()=>{
+  const token=metadata(cat).token
+  const q={chainId:196,tokenContractAddress:token,change5M:'-4.2',change1H:'0',holders:'312',liquidity:'1200'}
+  const html='appContext = parseData('+JSON.stringify(JSON.stringify({appContext:{initialProps:{latestInfo:q}}}))+')'
+  const result=parseQuote(html,token)
+  assert.deepEqual(result.changes,[-4.2,0,null,null])
+  assert.equal(result.holders,312)
+  assert.equal(result.liquidity,1200)
+})

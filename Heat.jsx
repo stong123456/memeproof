@@ -1,15 +1,20 @@
 import React, { useState, useEffect } from 'react'
 import { Flame } from 'lucide-react'
+import { MarketLine } from './Market.jsx'
 import { rank } from './rank.js'
 import './heat.css'
 export function Heat({ db, errors, busy, Avatar, Chart, open, usd, xPools, combined }) {
-  const [source, select] = useState('all'),
+  const [source, select] = useState('okx'),
     [full, expand] = useState(5)
   const ok = source === 'okx'
   const live = ok && !errors.okx && db.okx?.rows?.length && Date.now() - db.okx.at < 900000
   const fallback = ok && !live
+  const tagged = (db.okx?.rows || []).map(p=>{
+    const pool = xPools.find(x=>x.id.toLowerCase()===p.id && !x.directoryTime)
+    return {...pool,...p,img:p.img || pool?.img, volume:p.volume1h}
+  })
   const rows = live
-    ? rank(db.okx.rows.map((p) => ({ ...p, volume: p.volume1h })))
+    ? rank(tagged)
     : rank(source === 'all' ? [...combined,...xPools] : source === 'pump' ? combined : xPools)
   const pump = source === 'pump'
   useEffect(() => {
@@ -23,7 +28,7 @@ export function Heat({ db, errors, busy, Avatar, Chart, open, usd, xPools, combi
           项目热度榜
         </h2>
         <div className="heat-switch">
-          {['all', 'x', 'pump', 'okx'].map((k) => (
+          {['okx', 'x', 'all', 'pump'].map((k) => (
             <button
               key={k}
               aria-pressed={source === k}
@@ -67,7 +72,7 @@ export function Heat({ db, errors, busy, Avatar, Chart, open, usd, xPools, combi
         <p>{busy ? '正在读取行情…' : '当前没有可排名的实时成交数据。'}</p>
       ) : (
         <>
-          <Tape key={source} {...{rows,open,usd}} hourly={!!live} />
+          <Tape key={source} {...{rows,open,usd,Avatar}} hourly={!!live} />
           <div className="heat-line heat-head">
             <span>排名</span>
             <span>项目</span>
@@ -81,6 +86,7 @@ export function Heat({ db, errors, busy, Avatar, Chart, open, usd, xPools, combi
                 <Avatar p={p} />
                 <div>
                   <strong>{p.symbol}</strong>
+                  <MarketLine p={p} />
                   <small>
                     {p.id.slice(0, 5)}…{p.id.slice(-4)}
                   </small>
@@ -100,7 +106,7 @@ export function Heat({ db, errors, busy, Avatar, Chart, open, usd, xPools, combi
     </article>
   )
 }
-function Tape({ rows, open, usd, hourly }) {
+function Tape({ rows, open, usd, Avatar, hourly }) {
   const ref = React.useRef(null)
   const [paused, pause] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   useEffect(() => {
@@ -128,7 +134,7 @@ function Tape({ rows, open, usd, hourly }) {
     </button>
     <div ref={ref} onTouchStart={()=>pause(true)} onWheel={e=>{if(e.deltaX) pause(true)}} aria-label="成交额滚动榜">
       {rows.slice(0,20).map((p,i)=><button key={p.id} onClick={()=>open(hourly ? {...p,volume:null} : p)}>
-        <b>#{i+1}</b><strong>{p.symbol}</strong><small>{hourly?'1h':'24h'} {usd(p.volume)}</small>
+        <b>#{i+1}</b><Avatar p={p} /><strong>{p.symbol}</strong><small>{hourly?'1h':'24h'} {usd(p.volume)}</small>
       </button>)}
     </div>
   </div>

@@ -3,6 +3,7 @@ import { imageSources } from './images.js'
 import { Explore, PumpGuide, Ecosystem } from './Guide.jsx'
 import { Native } from './Intel.jsx'
 import { Stats } from './Stats.jsx'
+import { MarketPanel, MarketLine, useMarket } from './Market.jsx'
 import { Heat } from './Heat.jsx'
 import WalletLogin from './WalletLogin.jsx'
 import { inspectReceipt, checkFingerprint } from './receipt.js'
@@ -82,10 +83,12 @@ function Avatar({ p }) {
 }
 function TokenIcon({ p }) {
   const [index, next] = state(0)
-  const url = imageSources(p.img)[index]
+  const candidates = imageSources(p.img)
+  const [ref, quote] = useMarket(p.id, index >= candidates.length)
+  const url = [...new Set([...candidates,...imageSources(quote?.img)])][index]
   return (
-    <span className="avatar">
-      {[...(p.symbol || '?')].slice(0, 2).join('')}
+    <span ref={ref} className="avatar" title={url ? p.symbol : "暂无可核验头像"}>
+      {!url && <span aria-label="暂无头像">—</span>}
       {url && (
         <img
           key={url}
@@ -254,13 +257,15 @@ function App() {
   const { pump = [], x = [], cto = [], block } = db
   const extra = errors.coverage ? [] : db.coverage?.rows || []
   const swaps = extra.filter(p => p.chain === 'PumpSwap')
+  const logos = new Map((db.okx?.rows || []).map(p=>[p.id,p.img]))
   const xPools = uniqueMarkets([...(errors.x ? [] : x), ...extra.filter(p => p.chain === 'X Layer')])
+    .map(p=>({...p,img:logos.get(p.id.toLowerCase()) || p.img}))
   const combined = uniqueMarkets([...(errors.pump ? [] : pump), ...swaps])
   const all = uniqueMarkets([
     ...pump,
-    ...x,
-    ...(db.okx?.rows || []).filter((t) => !x.some((a) => a.id.toLowerCase() === t.id)),
-    ...cto, ...extra,
+    ...xPools,
+    ...(db.okx?.rows || []),
+    ...cto, ...swaps,
   ])
   async function refresh() {
     spin(true)
@@ -413,6 +418,7 @@ function App() {
         <button className="address" onClick={() => copy(p.id)}>
           {short(p.id)} <Copy size={14} />
         </button>
+        <MarketLine p={p} />
         <div className="numbers">
           <div>
             市值<b>{usd(p.cap)}</b>
@@ -448,9 +454,12 @@ function App() {
     )
   }
   const home = page === '首页',
-    p = selected?.shared ? all.find((a) => a.id === selected.id) || selected : selected
+    match = selected && all.find(a => a.id === selected.id),
+    p = selected?.shared ? match || selected : selected && match && !selected.archive
+      ? {...match, ...selected, img:selected.img || match.img} : selected
   const watched = saved.map((s) => all.find((a) => a.id === s.id) || { ...s, cap: null, volume: null })
-  const activeX = uniqueMarkets([...xPools, ...(errors.okx ? [] : db.okx?.rows || [])]).filter(discoverable)
+  const activeX = uniqueMarkets([...(errors.okx ? [] : db.okx?.rows || []), ...xPools]).filter(discoverable)
+    .sort((a,b)=> (b.volume1h ?? -1)-(a.volume1h ?? -1) || (b.volume ?? -1)-(a.volume ?? -1))
   const activePump = [...combined].sort((a,b) => Number(!!b.live)-Number(!!a.live)).filter(discoverable)
   const list =
     page === '我的关注'
@@ -463,7 +472,7 @@ function App() {
             ? activeX
             : filter === 'Pump.fun'
               ? activePump
-              : [...Array.from({length:Math.max(activePump.length,activeX.length)},(_,i)=>[activePump[i],activeX[i]]).flat().filter(Boolean)]
+              : [...activeX, ...activePump]
   const linked = pump.filter((a) => a.twitter?.includes('/status/'))
 
   return (
@@ -521,8 +530,8 @@ function App() {
             </form>
             <div className="hot">
               <Flame size={17} fill="#ff8c45" />
-              {pump.length ? '在播' : '快捷查询'}
-              {(pump.length ? pump : x).slice(0, 3).map((a) => (
+              {activeX.length ? 'X Layer' : '快捷查询'}
+              {(activeX.length ? activeX : activePump).slice(0, 3).map((a) => (
                 <button key={a.id} onClick={() => open(a)}>
                   ${a.symbol}
                 </button>
@@ -578,7 +587,7 @@ function App() {
         ) : (
           <Compass />
         )}
-        <h2>{home ? '活跃项目' : page === '发现' ? 'MemeRadar' : page}</h2>
+        <h2>{home ? 'X Layer 活跃项目' : page === '发现' ? 'MemeRadar' : page}</h2>
         <button aria-label="刷新数据" onClick={refresh} disabled={busy}>
           <RefreshCw size={17} className={busy ? 'spin' : ''} />
         </button>
@@ -631,7 +640,7 @@ function App() {
           />
         )
       ) : (
-        grid(home ? activePump.slice(0, 3) : page === '发现' ? list.slice(0,shown) : list)
+        grid(home ? activeX.slice(0, 3) : page === '发现' ? list.slice(0,shown) : list)
       )}
       {page === '发现' && list.length > shown && <button className="heat-more" onClick={() => more(shown+24)}>加载更多 · {shown} / {list.length}</button>}
       {home && (
@@ -649,15 +658,17 @@ function App() {
               </a>
             )}
           </div>
-          {grid(activeX.slice(0, 3))}
+
           <p>
             区块时间 {time(block?.time)} ·{' '}
             {x[0]?.directoryTime
-              ? '行情源限流，暂仅展示 GeckoTerminal 交易池目录（采集于 ' +
+              ? '部分池行情受限，目录采集于 ' +
                 time(x[0].directoryTime) +
-                '），市值和交易量暂缺。'
+                '，目录不参与排名。'
               : '行情来自 GeckoTerminal 与 OKX，已筛除常见稳定币，仍可能包含非 Meme 资产。'}
           </p>
+          <div className="row title"><h2>Pump.fun + PumpSwap</h2></div>
+          {grid(activePump.slice(0,3))}
           <div className="row title">
             <h2>社区接管动态</h2>
             <button className="right" onClick={() => nav('CTO Watch')}>
@@ -710,6 +721,7 @@ function App() {
                     <b>{usd(p.volume ?? p.volume1h)}</b>
                   </div>
                 </div>
+                <MarketPanel key={p.id} p={p} usd={usd} />
                 {p.claim && <p>社区申领时间 {time(p.claim)} · 权限移交待核实</p>}
                 {p.description && (
                   <>

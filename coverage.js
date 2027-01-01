@@ -1,5 +1,5 @@
 import { fetchJson } from './network.js'
-import { pool, pair, marketNumber } from './providers.js'
+import { pool, pair, marketNumber, poolActivity } from './providers.js'
 import { validAddress } from './solana.js'
 import { imageSources } from './images.js'
 import { uniqueMarkets } from './rank.js'
@@ -14,7 +14,7 @@ export function parsePools(page, sol) {
     if (!validAddress(t?.address) || ref !== 'solana_' + t.address || !validAddress(a?.address) ||
         typeof t.symbol !== 'string' || !t.symbol.trim()) return []
     return [{
-      id: t.address, chain: 'PumpSwap', symbol: t.symbol.slice(0,80), name: String(t.name || t.symbol).slice(0,256),
+      ...poolActivity(a), id: t.address, chain: 'PumpSwap', symbol: t.symbol.slice(0,80), name: String(t.name || t.symbol).slice(0,256),
       img: imageSources(t.image_url)[0], pool: a.address, url: 'https://dexscreener.com/solana/' + t.address,
       volume: marketNumber(a.volume_usd?.h24), cap: marketNumber(a.market_cap_usd), price: marketNumber(a.base_token_price_usd)
     }]

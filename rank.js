@@ -19,7 +19,11 @@ export function uniqueMarkets(rows) {
     if (!p?.id) continue
     const key = /^0x/i.test(p.id) ? p.id.toLowerCase() : p.id
     const old = best.get(key)
-    if (!old || (p.volume ?? -1) > (old.volume ?? -1)) best.set(key, p)
+    if (!old) { best.set(key,p); continue }
+    const [winner,other] = (p.volume ?? -1) > (old.volume ?? -1) ||
+      (old.directoryTime && !p.directoryTime) ? [p,old] : [old,p]
+    best.set(key, {...winner, img:winner.img || other.img, cap:winner.cap ?? other.cap,
+      price:winner.price ?? other.price, volume1h:winner.volume1h ?? other.volume1h})
   }
   return [...best.values()]
 }

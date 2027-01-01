@@ -22,3 +22,9 @@ test('discovery excludes base assets but retains memes quoted in stablecoins', (
   assert.deepEqual(rank(rows).map(p => p.symbol), ['量子猫', 'USDCAT'])
 })
 
+test('an OKX token image survives pool selection, without mixing hourly and daily volume',()=>{
+ const [r]=rank([{id:'0xAA',volume:2,img:'a',volume1h:1},{id:'0xaa',volume:8}])
+ assert.equal(r.img,'a')
+ assert.equal(r.volume,8)
+ assert.equal(r.volume1h,1)
+})

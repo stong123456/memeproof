@@ -1,6 +1,7 @@
 import { browse, remember } from './library.js'
 import { cat } from './metrics.js'
 import { native } from './native.js'
+import { marketQuote } from './library.js'
 import { coverage } from './coverage.js'
 import { okxMarket } from './okx.js'
 import { metrics, stored, featured } from './metrics.js'
@@ -45,6 +46,7 @@ const dex = 'https://api.dexscreener.com/'
 const gecko = 'https://api.geckoterminal.com/api/v2/networks/x-layer/'
 
 async function api(path, q, local = false) {
+  if (path === 'market') return marketQuote(q)
   if (path === 'coverage') return coverage()
   if (path === 'okx') return okxMarket()
   if (['original', 'library', 'quote'].includes(path)) return browse(path, q)

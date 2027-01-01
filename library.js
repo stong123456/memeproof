@@ -65,6 +65,10 @@ export function parseQuote(html, token) {
   const img = imageSources(q.tokenLogoUrl || q.tokenLargeLogoUrl)[0]
   return {
     img,
+    holders: marketNumber(q.holders),
+    liquidity: marketNumber(q.liquidity),
+    changes: [q.change5M,q.change1H,q.change4H,q.change].map(n =>
+      (typeof n === 'number' || (typeof n === 'string' && n.trim())) && Number.isFinite(Number(n)) ? Number(n) : null),
     price: marketNumber(q.price),
     cap: marketNumber(q.marketCap),
     volume: marketNumber(q.volume),
@@ -77,13 +81,21 @@ export async function browse(name, digest) {
   const receipt = await file(digest)
   if (name === 'original') return receipt
   const { token } = metadata(receipt)
+  return marketQuote(token)
+}
+let active = 0
+export async function marketQuote(token) {
+  if (/^0x/i.test(token)) token = token.toLowerCase()
   const prev = cache.get(token)
   if (prev?.until > Date.now()) return prev.task
   const url =
     'https://web3.okx.com/zh-hans/token/' + (token.startsWith('0x') ? 'x-layer' : 'solana') + '/' + token
-  const task = fetchText(url)
+  if (active >= 5) return {}
+  active++
+  const task = fetchText(url,{signal:AbortSignal.timeout(5000)})
     .then((html) => parseQuote(html, token))
     .catch(() => ({}))
+    .finally(() => active--)
   if (cache.size >= 128) cache.delete(cache.keys().next().value)
   cache.set(token, { task, until: Date.now() + 60000 })
   return task

@@ -46,6 +46,11 @@ export function pumpCoin(x) {
   }
 }
 
+export function poolActivity(a) {
+  return { poolVolume:marketNumber(a.volume_usd?.h24), poolLiquidity:marketNumber(a.reserve_in_usd), buys:marketNumber(a.transactions?.h24?.buys),
+    sells:marketNumber(a.transactions?.h24?.sells), created:marketNumber(Date.parse(a.pool_created_at)),
+    sampled:Date.now() }
+}
 export function pool(x, images) {
   const a = x?.attributes
   const id = x?.relationships?.base_token?.data?.id?.split('_').at(-1)
@@ -61,6 +66,7 @@ export function pool(x, images) {
     volume: marketNumber(a.volume_usd?.h24),
     cap: marketNumber(a.market_cap_usd),
     price: marketNumber(a.base_token_price_usd),
+    ...poolActivity(a),
     pool: a.address,
   }
 }
@@ -82,6 +88,8 @@ export function pair(x) {
     price: marketNumber(x.priceUsd),
     img: knownImage(x.info?.imageUrl),
     pool: text(x.pairAddress),
+    poolVolume:marketNumber(x.volume?.h24), poolLiquidity:marketNumber(x.liquidity?.usd), buys:marketNumber(x.txns?.h24?.buys),
+    sells:marketNumber(x.txns?.h24?.sells), created:marketNumber(x.pairCreatedAt), sampled:Date.now(),
     dex: text(x.dexId),
   }
 }
