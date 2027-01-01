@@ -1,0 +1,39 @@
+name: X Layer public evidence collection
+on:
+  schedule:
+    - cron: '4,14,24,34,44,54 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: public-layer-evidence
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Collect and validate public token snapshots
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import {createHash} from 'node:crypto'
+          const api='https://memeproof.fun/api/'
+          async function get(path){
+            const r=await fetch(api+path,{signal:AbortSignal.timeout(85000),redirect:'error'})
+            if(!r.ok)throw Error('HTTP '+r.status)
+            return r.json()
+          }
+          const catalog=(await get('okx').catch(()=>({rows:[]}))).rows
+          const ids=[...new Set(['0x1ec639bd0da5b45b63f2939fc9b9bf3c36aa98bb','0x69d144e18322b8e128c881f0947c76d4001fc9e9',...catalog.map(p=>p.id).filter(id=>/^0x[a-f0-9]{40}$/.test(id))])]
+          const offset=Math.floor(Date.now()/600000)*3
+          let scanned=0
+          for(let n=0;n<Math.min(ids.length,3);n++){
+            const id=ids[(offset+n)%ids.length]
+            const receipt=await get('layer?q='+id)
+            const s=JSON.parse(receipt.payload)
+            if(s.chain!==196||s.token!==id||'0x'+createHash('sha256').update(receipt.payload).digest('hex')!==receipt.digest)throw Error('Mismatched evidence')
+            console.log(id,s.state?.height,s.claims.length,receipt.digest)
+            if(s.state&&s.profileRead)scanned++
+          }
+          if(!scanned)throw Error('No complete samples')
+          JS
