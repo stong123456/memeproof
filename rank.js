@@ -9,11 +9,17 @@ export function discoverable(p) {
 }
 
 export function rank(rows) {
+  return uniqueMarkets(rows.filter(p => p?.id && discoverable(p) && !p.directoryTime &&
+    Number.isFinite(p.volume) && p.volume > 0))
+    .sort((a,b) => b.volume - a.volume || a.id.localeCompare(b.id))
+}
+export function uniqueMarkets(rows) {
   const best = new Map()
   for (const p of rows) {
-    if (!p?.id || !discoverable(p) || p.directoryTime || !Number.isFinite(p.volume) || p.volume <= 0) continue
-    const key = p.id.startsWith('0x') ? p.id.toLowerCase() : p.id
-    if (!best.has(key) || best.get(key).volume < p.volume) best.set(key, p)
+    if (!p?.id) continue
+    const key = /^0x/i.test(p.id) ? p.id.toLowerCase() : p.id
+    const old = best.get(key)
+    if (!old || (p.volume ?? -1) > (old.volume ?? -1)) best.set(key, p)
   }
-  return [...best.values()].sort((a, b) => b.volume - a.volume || a.id.localeCompare(b.id)).slice(0, 10)
+  return [...best.values()]
 }

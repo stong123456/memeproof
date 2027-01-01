@@ -1,6 +1,7 @@
 import { browse, remember } from './library.js'
 import { cat } from './metrics.js'
 import { native } from './native.js'
+import { coverage } from './coverage.js'
 import { okxMarket } from './okx.js'
 import { metrics, stored, featured } from './metrics.js'
 import { dna, personal, sweep } from './intelligence.js'
@@ -44,6 +45,7 @@ const dex = 'https://api.dexscreener.com/'
 const gecko = 'https://api.geckoterminal.com/api/v2/networks/x-layer/'
 
 async function api(path, q, local = false) {
+  if (path === 'coverage') return coverage()
   if (path === 'okx') return okxMarket()
   if (['original', 'library', 'quote'].includes(path)) return browse(path, q)
   if (path === 'native' || path === 'dna') {
@@ -157,7 +159,7 @@ async function api(path, q, local = false) {
         (x) =>
           x?.chainId === 'solana' && validAddress(x.tokenAddress) && Number.isFinite(Date.parse(x.claimDate)),
       )
-      .slice(0, 20)
+      .slice(0, 30)
     if (!a.length) return []
     const pairs = await read(dex + 'tokens/v1/solana/' + a.map((x) => x.tokenAddress).join(','))
     const tokens = pairs.map(pair).filter(Boolean)
@@ -231,6 +233,11 @@ export function startApi(server, local = false) {
   const leagueTimer = setInterval(settle, 60000)
   leagueTimer.unref()
   server?.once('close', () => clearInterval(leagueTimer))
+  const updateMarkets = () => coverage().catch(() => console.warn('Market refresh delayed'))
+  updateMarkets()
+  const marketsTimer = setInterval(updateMarkets, 60000)
+  marketsTimer.unref()
+  server?.once('close', () => clearInterval(marketsTimer))
   const scanX = () => discover().catch(() => {})
   scanX()
   const xTimer = setInterval(scanX, 900000)

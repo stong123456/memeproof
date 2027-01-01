@@ -108,3 +108,15 @@
   }
 }
 .okx-market{display:inline;text-decoration:underline}.heat-switch{flex-wrap:wrap}.native-facts{overflow-wrap:anywhere}
+.mp-tape{display:flex;overflow:hidden;border:2px solid #121212;border-radius:12px;margin:16px 0;background:#fffbea}
+.mp-tape>div{min-width:0;display:flex;overflow-x:auto;scrollbar-width:none;flex:1}
+.mp-tape>div::-webkit-scrollbar{display:none}
+.mp-tape button{flex:none;display:flex;align-items:center;gap:9px;padding:12px;border:0;border-radius:0;border-right:1px solid #ddd8c8;background:transparent;box-shadow:none;white-space:nowrap;font-size:14px}
+.mp-tape>button{background:#ffe026;border-right:2px solid #121212;font-weight:900}
+.mp-tape strong{max-width:125px;overflow:hidden;text-overflow:ellipsis}
+.mp-tape b{color:#7541aa}
+.mp-tape small{font-size:12px;color:#444}
+.mp-tape button:hover{background:#dcf9e8}
+.mp-tape button:focus-visible{outline:3px solid #7341bb;outline-offset:-3px}
+
+#heat .mp-tape strong{font-size:15px;line-height:1.3}

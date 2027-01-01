@@ -39,6 +39,7 @@ const routes = {
       'auth',
       'health',
       'pump',
+      'coverage',
       'x',
       'block',
       'cto',

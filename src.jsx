@@ -1,4 +1,4 @@
-import { discoverable } from './rank.js'
+import { discoverable, uniqueMarkets } from './rank.js'
 import { imageSources } from './images.js'
 import { Explore, PumpGuide, Ecosystem } from './Guide.jsx'
 import { Native } from './Intel.jsx'
@@ -240,6 +240,7 @@ function App() {
     [guestSaved, guestSave] = local('saved', []),
     [guestNotes, guestWrite] = local('notes', []),
     [votes] = local('votes', {}),
+    [shown, more] = state(24),
     [filter, choose] = state('全部'),
     [busy, spin] = state(false)
   const {
@@ -251,16 +252,20 @@ function App() {
   const save = (saved) => commit({ saved })
   const write = (notes) => commit({ notes })
   const { pump = [], x = [], cto = [], block } = db
-  const all = [
+  const extra = errors.coverage ? [] : db.coverage?.rows || []
+  const swaps = extra.filter(p => p.chain === 'PumpSwap')
+  const xPools = uniqueMarkets([...(errors.x ? [] : x), ...extra.filter(p => p.chain === 'X Layer')])
+  const combined = uniqueMarkets([...(errors.pump ? [] : pump), ...swaps])
+  const all = uniqueMarkets([
     ...pump,
     ...x,
     ...(db.okx?.rows || []).filter((t) => !x.some((a) => a.id.toLowerCase() === t.id)),
-    ...cto,
-  ]
+    ...cto, ...extra,
+  ])
   async function refresh() {
     spin(true)
     await Promise.all(
-      ['pump', 'x', 'okx', 'cto', 'block', 'claims', 'archive'].map(async (k) => {
+      ['pump', 'x', 'okx', 'coverage', 'cto', 'block', 'claims', 'archive'].map(async (k) => {
         try {
           const v = await get(k)
           set((a) => ({ ...a, [k]: v }))
@@ -296,6 +301,7 @@ function App() {
     lookup(false)
     go(p)
     open(null)
+    more(24)
     choose('全部')
     window.scrollTo(0, 0)
   }
@@ -444,7 +450,8 @@ function App() {
   const home = page === '首页',
     p = selected?.shared ? all.find((a) => a.id === selected.id) || selected : selected
   const watched = saved.map((s) => all.find((a) => a.id === s.id) || { ...s, cap: null, volume: null })
-  const activeX = x.filter(discoverable), activePump = pump.filter(discoverable)
+  const activeX = uniqueMarkets([...xPools, ...(errors.okx ? [] : db.okx?.rows || [])]).filter(discoverable)
+  const activePump = [...combined].sort((a,b) => Number(!!b.live)-Number(!!a.live)).filter(discoverable)
   const list =
     page === '我的关注'
       ? watched
@@ -456,7 +463,7 @@ function App() {
             ? activeX
             : filter === 'Pump.fun'
               ? activePump
-              : [...activePump.slice(0, 3), ...activeX, ...activePump.slice(3)]
+              : [...Array.from({length:Math.max(activePump.length,activeX.length)},(_,i)=>[activePump[i],activeX[i]]).flat().filter(Boolean)]
   const linked = pump.filter((a) => a.twitter?.includes('/status/'))
 
   return (
@@ -527,7 +534,7 @@ function App() {
           </div>
         </section>
       )}
-      {home && <Heat {...{ db, errors, busy, Avatar, Chart, open, usd }} />}
+      {home && <Heat {...{ db, errors, busy, Avatar, Chart, open, usd, xPools, combined }} />}
       {home && <Stats {...{ verify, copy, Avatar, usd }} />}
       {home && <Radar {...{ db, busy, refresh, errors, open, Avatar, verify }} />}
       {home && (
@@ -587,6 +594,7 @@ function App() {
           <p key={k}>
             {
               {
+                coverage: '扩展交易池',
                 archive: '核验历史',
                 claims: '承诺采集',
                 x: 'GeckoTerminal',
@@ -602,8 +610,8 @@ function App() {
       {page === '发现' && (
         <nav>
           {['全部', 'Pump.fun', 'X Layer'].map((f) => (
-            <button key={f} className={filter === f ? 'active' : ''} onClick={() => choose(f)}>
-              {f}
+            <button key={f} className={filter === f ? 'active' : ''} onClick={() => { choose(f); more(24) }}>
+              {f === 'Pump.fun' ? 'Pump.fun + PumpSwap' : f} · {f === '全部' ? activePump.length + activeX.length : f === 'X Layer' ? activeX.length : activePump.length}
             </button>
           ))}
         </nav>
@@ -623,8 +631,9 @@ function App() {
           />
         )
       ) : (
-        grid(home ? activePump.slice(0, 3) : list)
+        grid(home ? activePump.slice(0, 3) : page === '发现' ? list.slice(0,shown) : list)
       )}
+      {page === '发现' && list.length > shown && <button className="heat-more" onClick={() => more(shown+24)}>加载更多 · {shown} / {list.length}</button>}
       {home && (
         <>
           <div className="row title">
@@ -647,7 +656,7 @@ function App() {
               ? '行情源限流，暂仅展示 GeckoTerminal 交易池目录（采集于 ' +
                 time(x[0].directoryTime) +
                 '），市值和交易量暂缺。'
-              : '交易池数据来自 GeckoTerminal，包含非 Meme 资产。'}
+              : '行情来自 GeckoTerminal 与 OKX，已筛除常见稳定币，仍可能包含非 Meme 资产。'}
           </p>
           <div className="row title">
             <h2>社区接管动态</h2>
