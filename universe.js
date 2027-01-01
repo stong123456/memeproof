@@ -11,7 +11,7 @@ export function candidates(rows){
  return uniqueMarkets(rows.filter(p=>p.chain==='X Layer'&&valid.test(typeof p.id==='string'?p.id.toLowerCase():'')&&typeof p.symbol==='string'&&p.symbol.trim()&&discoverable(p)))
  .map(p=>({id:p.id.toLowerCase(),symbol:p.symbol.slice(0,80)}))
 }
-export async function scan(rpc,end,size=500){
+export async function scan(rpc,end,size=100){
  const from=Math.max(0,end-size+1)
  const query=async dest=>rpc('eth_getLogs',[{fromBlock:hex(from),toBlock:hex(end),topics:[topic,null,dest]}])
  let logs

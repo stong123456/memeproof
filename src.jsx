@@ -868,7 +868,7 @@ function LayerClaims({id,verify,onEvidence}){
  {s.records?.map(r=><TxFacts key={r.txid} row={r}/>)}
  {s.state?<p>主网 #{s.state.height} · 供应量 {s.state.supply??'未知'} · owner() {s.state.owner??'未返回'} · paused() {s.state.resume==null?'未知':String(s.state.resume)}</p>:<p>合约读取暂缺，本轮不推断履约。</p>}
  {!s.claims.length&&<p>当前资料中未识别到支持核验的承诺。关注后可接收新增声明提醒。</p>}
- {s.claims.map((c,i)=><div className="finding" key={i}><b>{c.kind}</b> <mark>{c.status}</mark><blockquote>{c.quote}</blockquote><p>{c.reason}</p>{c.txid&&<a href={'https://www.oklink.com/x-layer/tx/'+c.txid} target="_blank" rel="noreferrer">核对交易 ↗</a>}{c.deadline&&<p>截止 {time(c.deadline)}</p>}<a href={c.source} target="_blank" rel="noreferrer">核对原文 ↗</a></div>)}
+ {s.claims.map((c,i)=><div className="finding" key={i}><b>{c.kind}</b> <mark>{c.status}</mark><blockquote>{c.quote}</blockquote><p>{c.reason}</p>{c.txid&&!c.mechanism&&<a href={'https://www.oklink.com/x-layer/tx/'+c.txid} target="_blank" rel="noreferrer">核对交易 ↗</a>}{c.deadline&&<p>截止 {time(c.deadline)}</p>}<a href={c.source} target="_blank" rel="noreferrer">{c.mechanism?"查看链上来源":"核对原文"} ↗</a></div>)}
  </div>
 }
 function TxFacts({row}){

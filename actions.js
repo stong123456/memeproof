@@ -1,3 +1,4 @@
+import {feeFlow} from './fee-flow.js'
 import {Interface,id as hash,formatUnits,parseUnits} from 'ethers'
 const zero='0x'+'0'.repeat(40)
 const dead='0x'+'0'.repeat(36)+'dead'
@@ -66,6 +67,8 @@ export async function inspectTx(token,txid,rpc){
   }
  }
  if((await rpc('eth_getBlockByNumber',[r.blockNumber,false])).hash!==block.hash)throw Error('区块已变更')
+ const flow=feeFlow(token,logs)
+ if(flow)facts.push(flow)
  return {token,txid,sender,height:Number(r.blockNumber),blockHash:block.hash,time:when,decimals:Number(decimals),facts,transfers:moves.length}
 }
 export function actionRule(text){

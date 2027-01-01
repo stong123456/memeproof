@@ -11,10 +11,10 @@ test('burn discovery ignores removed, duplicate, zero amount, mint and out of ra
  const txid='0x'+'b'.repeat(64)
  const result=await scan(async(_, [q])=>{
  const topics=[q.topics[0],'0x'+id.slice(2).padStart(64,'0'),q.topics[2][0]]
- const l={topics,transactionHash:txid,blockNumber:501,address:id,data:txid}
+ const l={topics,transactionHash:txid,blockNumber:901,address:id,data:txid}
  return [l,l,{...l,removed:true},{...l,blockNumber:1},{...l,data:topics[2]},{...l,topics:[topics[0],topics[2],topics[2]]}]
  },1000)
- assert.deepEqual(result.hits,[{id,txid,height:501}])
+ assert.deepEqual(result.hits,[{id,txid,height:901}])
  const s={claims:[],checked:1,records:[{txid,facts:[{kind:'销毁',amount:'25',method:'Transfer'}]}]}
  const a=observation(null,s)
  assert.equal(observation(a,s).events.length,a.events.length)

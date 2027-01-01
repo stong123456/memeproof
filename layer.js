@@ -1,3 +1,4 @@
+import {fade,feeHashes,mechanism} from './fee-flow.js'
 import {hints} from './universe.js'
 import {normalizeX,extraPosts} from './xpublic.js'
 import {actionRule,actionVerdict,inspectTx} from './actions.js'
@@ -148,14 +149,14 @@ async function collect(id,rpc){
  for(const c of unique)if(c.linked&&c.firstSeen<c.deadline&&c.rule&&state&&c.deadline<state.time&&!c.criterion&&!checks.has(c.deadline)&&checks.size<3)
    checks.set(c.deadline,inspectState(id,rpc,c.deadline).catch(()=>null))
  await Promise.all([...checks].map(async ([key,p])=>checks.set(key,await p)))
- const hashes=new Set()
+ const hashes=new Set(id===fade&&state?await feeHashes(state,rpc):[])
  for(const post of bound)for(const h of post.text.match(/\b0x[0-9a-f]{64}\b/gi)||[])hashes.add(h.toLowerCase())
  if(state){
    for(const c of unique.filter(c=>c.action&&c.linked&&c.firstSeen<c.deadline&&!c.criterion).slice(0,2)){
      const topics=['0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef']
      if(c.kind==='回购')topics.push(null)
      topics.push('0x'+c.actor.slice(2).padStart(64,'0'))
-     const logs=await rpc('eth_getLogs',[{address:id,topics,fromBlock:hex(Math.max(0,state.height-499)),toBlock:hex(state.height)}]).catch(()=>[])
+     const logs=await rpc('eth_getLogs',[{address:id,topics,fromBlock:hex(Math.max(0,state.height-99)),toBlock:hex(state.height)}]).catch(()=>[])
      for(const l of logs.slice(-3))if(l.transactionHash)hashes.add(l.transactionHash)
    }
  }
@@ -163,16 +164,20 @@ async function collect(id,rpc){
  if(state&&hashes.size<3){
    const dest=['0','dead'].map(v=>'0x'+v.padStart(64,'0'))
    const topics=['0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef',null,dest]
-   const logs=await rpc('eth_getLogs',[{address:id,topics,fromBlock:hex(Math.max(0,state.height-499)),toBlock:hex(state.height)}]).catch(()=>[])
+   const logs=await rpc('eth_getLogs',[{address:id,topics,fromBlock:hex(Math.max(0,state.height-99)),toBlock:hex(state.height)}]).catch(()=>[])
    for(const l of logs.slice(-2))if(l.transactionHash)hashes.add(l.transactionHash)
  }
- const records=(await Promise.all([...hashes].slice(0,3).map(h=>inspectTx(id,h,rpc).catch(()=>null)))).filter(Boolean)
+ if(id===fade&&!earlier.some(c=>c.mechanism)){
+   for(const tx of ["0xc1deb22097073a9b114e08bb61fd59f7499581f74cff1fa4ce72e34b25373bc9","0x256e61c01992f1b882c08983ea6d76ccce98612636637431014c61f21d6f0fe8","0x34a4ab7125ee8e4b21eaa0710a29a9302053dbdea60537b7914dd607955c3ad7","0x696d56ed7bdb6ed1d2397ae6274d634c2f396ba45b4fc1b2a3dd1d3781187402","0xd93d88dd3367d42fde32094375ba7fe66d84514c39766a33ebdceec24959e871"])hashes.add(tx)
+ }
+ const records=(await Promise.all([...hashes].slice(0,id===fade?8:3).map(h=>inspectTx(id,h,rpc).catch(()=>null)))).filter(Boolean)
  const claims=unique.map(c=>{
    const prior=previous?.rows[0]?.body?.claims?.find(x=>x.source===c.source&&x.quote===c.quote&&x.criterion)
    if(prior)return prior
    if(c.action)return actionVerdict(c,records)
    return judge(c,checks.get(c.deadline)||state)
  })
+ if(id===fade)claims.push(...mechanism(records,earlier))
  return signSnapshot({kind:'statement',chain:196,token:id,symbol:q.symbol,source,description,twitter,
    checked:Date.now(),state,checks:[...checks.values()].filter(Boolean),claims,posts:bound.length,records,
    mentions:distinct.slice(0,6).map(p=>({url:p.source,text:p.text.slice(0,450),primary:!!p.primary,bound:bound.includes(p)})),profileRead:!!q.at})
@@ -186,6 +191,7 @@ export function observation(prev,s){
  for(const r of s.records||[]){
    if(seen.has(r.txid)||!r.facts.length)continue
    seen.add(r.txid)
+   if(r.facts.some(f=>f.kind==='手续费回购转黑洞'))continue
    for(const f of r.facts)add('链上线索 · '+f.kind,f.amount+' · '+f.method+'。项目归属和承诺需单独核对。','https://www.oklink.com/x-layer/tx/'+r.txid)
  }
  const mentions=s.mentions||[]
@@ -195,10 +201,10 @@ export function observation(prev,s){
  }
  for(const c of current){
    const before=old.find(x=>key(x)===key(c))
-   if(!before)add('X Layer · 新增公开声明',c.quote,c.source)
+   if(!before)add(c.mechanism?'FADE · 手续费回购转黑洞已核实':'X Layer · 新增公开声明',c.quote,c.source)
    else if(before.status!==c.status)add('核验更新 · '+c.status,c.quote+' '+c.reason,c.source)
  }
- for(const c of old)if(!current.some(x=>key(x)===key(c))){
+ for(const c of old)if(!c.mechanism&&!current.some(x=>key(x)===key(c))){
    if(c.source===s.source&&s.description&&prev.description!==s.description)add('公开简介已改写',c.quote,c.source)
    else current.push(c)
  }

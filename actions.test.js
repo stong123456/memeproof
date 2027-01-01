@@ -45,3 +45,18 @@ test('receipts → attributed claims → reputation and alert',async()=>{
  const body=observation({checked:1,claims:claims.map(c=>({...c,status:'待核实'}))},{checked:2,claims,source})
  assert.ok(inbox([{id:token}],[],[{mint:token,body}],3).some(e=>e.title.includes('按期完成')))
 })
+import {mechanism,fade} from './fee-flow.js'
+test('fee flow samples stay independent of deadline delivery and alerts deduplicate',()=>{
+ const records=[1,2,3].map(i=>({txid:word(i),height:i,time:i,blockHash:word(i+3),facts:[{kind:'手续费回购转黑洞',exact:i===1}]}))
+ const claims=mechanism(records,[])
+ const q={top10:30,holders:1000,liquidity:100000}
+ const r=reputation(q,[...claims,...claims])
+ assert.equal(r.mechanism,67)
+ assert.equal(r.score,null)
+ assert.equal(r.observedScore,Math.round(.4*r.structure+.6*67))
+ assert.equal(reputation(q,claims.slice(1)).observedScore,null)
+ const s={claims,records,checked:4}
+ const a=observation(null,s)
+ assert.equal(observation(a,s).events.length,a.events.length)
+ assert.equal(inbox([{id:fade}],[],[{mint:fade,body:a}],5).filter(e=>e.title.includes('FADE')).length,3)
+})
