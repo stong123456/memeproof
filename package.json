@@ -21,6 +21,7 @@
     "ethers": "6.18.0",
     "lucide-react": "1.97.0",
     "pg": "^8.23.1",
+    "qrcode": "1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "xlayer-pqc": "file:vendor/xlayer-pqc-0.1.0.tgz"

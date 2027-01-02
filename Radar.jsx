@@ -1,3 +1,5 @@
+import { tr } from './locale.js'
+import { L } from './locale.js'
 import React, { useState } from 'react'
 import {
   ArrowUpRight,
@@ -21,7 +23,7 @@ function Status({ status }) {
   return (
     <span className={'status ' + (confirmed ? 'confirmed' : partial ? 'partial' : '')}>
       <Icon size={14} />
-      {status}
+      {tr(status)}
     </span>
   )
 }
@@ -39,19 +41,19 @@ export function Radar({ db, busy, refresh, errors, open, Avatar, children }) {
       <div className="radar">
         <div className="toolbar">
           <Radio size={26} strokeWidth={2.5} />
-          <h2>承诺动态</h2>
+          <h2>{L('承诺动态', 'Claim feed')}</h2>
           {claims?.checked > 0 && !stale && (
             <span className="online" title={'最近采集 ' + time(claims.checked)}>
               <i />
-              追踪中
+              {L('追踪中', 'Live')}
             </span>
           )}
           <div className="select">
             <ListFilter size={16} />
-            {filter}
+            {tr(filter)}
             <ChevronDown size={15} />
             <select
-              aria-label="筛选承诺类型"
+              aria-label={L('筛选承诺类型', 'Claim type')}
               value={filter}
               onChange={(e) => {
                 select(e.target.value)
@@ -59,28 +61,35 @@ export function Radar({ db, busy, refresh, errors, open, Avatar, children }) {
               }}
             >
               {types.map((type) => (
-                <option key={type}>{type}</option>
+                <option key={type} value={type}>
+                  {tr(type)}
+                </option>
               ))}
             </select>
           </div>
-          <button className="refresh" aria-label="刷新动态" onClick={refresh} disabled={busy}>
+          <button className="refresh" aria-label={L('刷新动态', 'Refresh')} onClick={refresh} disabled={busy}>
             <RefreshCw size={16} className={busy ? 'spin' : ''} />
           </button>
         </div>
         <div className="ledger">
           <div className="labels">
-            <span>项目</span>
-            <span>承诺类型</span>
-            <span>声明原文</span>
-            <span>核验状态</span>
+            <span>{L('项目', 'Project')}</span>
+            <span>{L('承诺类型', 'Type')}</span>
+            <span>{L('声明原文', 'Original claim')}</span>
+            <span>{L('核验状态', 'Status')}</span>
             <span />
           </div>
-          {stale && <p>采集暂不可用，已有内容仅供历史回看。</p>}
+          {stale && (
+            <p>{L('采集暂不可用，已有内容仅供历史回看。', 'Source offline. Showing previous records.')}</p>
+          )}
           {!visible.length && (
             <p>
               {!claims && !stale
-                ? '正在读取 Pump.fun 公开声明…'
-                : '暂无匹配的公开声明。可通过凭证样例体验复验。'}
+                ? L('正在读取 Pump.fun 公开声明…', 'Reading Pump.fun profiles…')
+                : L(
+                    '暂无匹配的公开声明。可通过凭证样例体验复验。',
+                    'No matching claims. Try an archived proof.',
+                  )}
             </p>
           )}
           {visible.slice(0, more ? undefined : 5).map(({ p, c, i }) => {
@@ -94,7 +103,7 @@ export function Radar({ db, busy, refresh, errors, open, Avatar, children }) {
                     <small>{short(p.id)}</small>
                   </div>
                 </div>
-                <span className={'kind ' + (c.key === 'live' ? 'live' : '')}>{c.kind}</span>
+                <span className={'kind ' + (c.key === 'live' ? 'live' : '')}>{tr(c.kind)}</span>
                 <span className="quote" title={c.quote}>
                   {c.quote}
                 </span>
@@ -105,14 +114,17 @@ export function Radar({ db, busy, refresh, errors, open, Avatar, children }) {
           })}
           {visible.length > 5 && (
             <button className="expand" onClick={() => expand(!more)}>
-              {more ? '收起动态' : '查看全部 ' + visible.length + ' 条'}
+              {more
+                ? L('收起动态', 'Show fewer')
+                : L('查看全部 ', 'Show all ') + visible.length + L(' 条', '')}
               <ChevronDown size={16} />
             </button>
           )}
         </div>
         <p className="caption">
-          Pump.fun 简介 · 含历史采集{claims?.checked ? ' · ' + time(claims.checked) + ' 更新' : ''} ·
-          未经项目方签名
+          {L('Pump.fun 简介 · 含历史采集', 'Pump.fun profiles · Includes archived records')}
+          {claims?.checked ? ' · ' + time(claims.checked) + L(' 更新', '') : ''}
+          {L(' · 未经项目方签名', ' · Not signed by issuers')}
         </p>
       </div>
       {children}

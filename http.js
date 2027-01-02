@@ -1,3 +1,5 @@
+import { share } from './proof-cache.js'
+import { count } from './transparency.js'
 import { sync } from './cloud.js'
 import { auth } from './auth.js'
 import { isIP } from 'node:net'
@@ -6,22 +8,26 @@ import { validAddress, validSignature } from './solana.js'
 const digest = /^0x[0-9a-f]{64}$/
 const address = /^0x[0-9a-f]{40}$/i
 const routes = {
+  story: (q) => /^0x[0-9a-f]{40}$/.test(q) || validAddress(q),
+  shared: (q) => digest.test(q),
+  pulse: (q) => !q,
+  usage: (q) => !q,
   claims: (q) => !q || validAddress(q),
   library: (q) => !q,
   original: (q) => digest.test(q),
   quote: (q) => digest.test(q),
-  candles: q => {
-    const [id,period,...rest]=q.split(':')
-    return !rest.length && ['hour','day'].includes(period) && (address.test(id)||validAddress(id))
+  candles: (q) => {
+    const [id, period, ...rest] = q.split(':')
+    return !rest.length && ['hour', 'day'].includes(period) && (address.test(id) || validAddress(id))
   },
   market: (q) => address.test(q) || validAddress(q),
-  buybacks:q=>!q||["24h","7d","30d","all"].includes(q),
-  radar:q=>!q,
-  universe:q=>!q,
-  action:q=>/^0x[0-9a-f]{40}:0x[0-9a-f]{64}$/i.test(q),
-  wallets:q=>!q||address.test(q),
-  funds:q=>address.test(q),
-  layer: q=>address.test(q),
+  buybacks: (q) => !q || ['24h', '7d', '30d', 'all'].includes(q),
+  radar: (q) => !q,
+  universe: (q) => !q,
+  action: (q) => /^0x[0-9a-f]{40}:0x[0-9a-f]{64}$/i.test(q),
+  wallets: (q) => !q || address.test(q),
+  funds: (q) => address.test(q),
+  layer: (q) => address.test(q),
   native: (q) => address.test(q),
   okx: (q) => !q,
   dna: validAddress,
@@ -73,8 +79,8 @@ export function route(method, raw) {
   const post = method === 'POST'
   if (
     post
-      ? !['recheck', 'league', 'anchor', 'auth', 'sync', 'seen'].includes(name)
-      : !['GET', 'HEAD'].includes(method) || ['seen', 'recheck'].includes(name)
+      ? !['pulse', 'shared', 'recheck', 'league', 'anchor', 'auth', 'sync', 'seen'].includes(name)
+      : !['GET', 'HEAD'].includes(method) || ['pulse', 'seen', 'recheck'].includes(name)
   )
     return { error: 405 }
   const params = url.searchParams
@@ -88,7 +94,7 @@ export function route(method, raw) {
       return { error: 400 }
   } else if (params.size && (!params.has('q') || params.size !== 1 || !params.get('q'))) return { error: 400 }
   const q = params.get('q') || ''
-  if (post && name === 'anchor' && !params.size) return { name, q, url }
+  if (post && ['shared', 'anchor'].includes(name) && !params.size) return { name, q, url }
   if (post && params.size) return { error: 400 }
   if (!routes[name](q)) return { error: 400 }
   return { name, q, url }
@@ -133,7 +139,8 @@ export function apiHandler({
   trustCloudflare = false,
 }) {
   const acquire = createLimiter()
-  const publicFeed = createLimiter({limit:30,concurrency:4})
+  const validation = createLimiter({ limit: 20, concurrency: 5 })
+  const publicFeed = createLimiter({ limit: 30, concurrency: 4 })
   return async (req, res) => {
     res.setHeader('Content-Type', 'application/json; charset=utf-8')
     res.setHeader('Cache-Control', 'no-store')
@@ -149,25 +156,74 @@ export function apiHandler({
     if (
       req.method === 'POST' &&
       Number(req.headers['content-length']) >
-        (name === 'sync'
-          ? 1000000
-          : name === 'league'
-            ? req.headers['x-memeproof-wallet']
-              ? 2048
-              : 512
-            : 12000)
+        (name === 'shared'
+          ? 260000
+          : name === 'sync'
+            ? 1000000
+            : name === 'league'
+              ? req.headers['x-memeproof-wallet']
+                ? 2048
+                : 512
+              : 12000)
     )
       return send(413, { error: '请求过大' })
     const costly =
       req.method === 'POST' ||
-      ['wallets','funds','universe','action','layer','candles', 'native', 'dna', 'passport', 'alertproof', 'statement', 'anchor', 'report', 'proof', 'transaction'].includes(name) ||
+      [
+        'story',
+        'wallets',
+        'funds',
+        'universe',
+        'action',
+        'layer',
+        'candles',
+        'native',
+        'dna',
+        'passport',
+        'alertproof',
+        'statement',
+        'anchor',
+        'report',
+        'proof',
+        'transaction',
+      ].includes(name) ||
       (name === 'claims' && q)
-    const release = name==='wallets'&&!q ? publicFeed(clientAddress(req,trustCloudflare),1) : acquire(clientAddress(req, trustCloudflare), costly ? 12 : 1)
+    const release = ['transaction', 'recheck'].includes(name)
+      ? validation(clientAddress(req, trustCloudflare), 1)
+      : name === 'wallets' && !q
+        ? publicFeed(clientAddress(req, trustCloudflare), 1)
+        : acquire(clientAddress(req, trustCloudflare), costly ? 12 : 1)
     if (!release) {
       res.setHeader('Retry-After', '60')
       return send(429, { error: '请稍后再试' })
     }
     try {
+      if (name === 'pulse') {
+        const evt = req.headers['x-mp-event'],
+          id = req.headers['x-mp-visit']
+        if (
+          req.headers['sec-fetch-site'] !== 'same-origin' ||
+          !['card', 'visit'].includes(evt) ||
+          (evt === 'visit' && !/^[a-f0-9-]{36}$/.test(id))
+        )
+          return send(400, {})
+        await count(evt, evt === 'visit' ? id : null)
+        return send(200, {})
+      }
+      const event = {
+        story: 'lookup',
+        search: 'lookup',
+        recheck: 'verify',
+        transaction: 'verify',
+        passport: 'passport',
+        shared: req.method === 'POST' ? 'share' : null,
+      }[name]
+      if (event && req.method !== 'HEAD' && req.headers['x-mp-check'] !== 'smoke') {
+        res.once?.('finish', () => {
+          if (res.statusCode === 200) count(event).catch(() => {})
+        })
+      }
+      if (name === 'shared') return await share(req, send, q)
       const useLocal = local && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)
       if (!useLocal) {
         if (name === 'watch') return send(200, { localOnly: true, rows: [] })
@@ -177,7 +233,12 @@ export function apiHandler({
       }
       if (['alerts', 'passport', 'alertproof', 'seen'].includes(name)) return await personal(req, send, name)
       if (name === 'sync') return await sync(req, send)
-      if (name === 'auth') return await auth(req, res, send)
+      if (name === 'auth')
+        return await auth(req, res, (code, data) => {
+          if (code === 200 && data?.address && req.method === 'POST')
+            count('login', data.address).catch(() => {})
+          send(code, data)
+        })
       if (name === 'signer') return send(200, signer)
       if (name === 'league') return await league(req, res, url)
       if (name === 'recheck' || (name === 'anchor' && req.method === 'POST'))

@@ -1,3 +1,5 @@
+import { Cards, PassportData, pin } from './Cards.jsx'
+import { L } from './locale.js'
 import React, { useState, useEffect } from 'react'
 import { Anchor } from './Background.jsx'
 import { inspectReceipt, checkFingerprint } from './receipt.js'
@@ -28,7 +30,7 @@ function Proof({ path, wallet, verify, label }) {
     try {
       const receipt = await read(path, wallet)
       const { snapshot: s, fingerprint } = inspectReceipt(receipt)
-      checkFingerprint(fingerprint, import.meta.env.VITE_MEMEPROOF_TRUSTED_FINGERPRINT)
+      checkFingerprint(fingerprint, pin)
       if (
         path.startsWith('native?')
           ? s.kind !== 'native' || s.token !== path.slice(9).toLowerCase()
@@ -77,7 +79,8 @@ function Proof({ path, wallet, verify, label }) {
                 <details key={p.mint}>
                   <summary>
                     {p.symbol} · {p.complete === null ? '状态未知' : p.complete ? '曲线已完成' : '曲线未完成'}{' '}
-                    · {p.claims.length} 条承诺
+                    · {p.claims.length}
+                    {L(' 条承诺', '  claims')}
                   </summary>
                   <a href={p.source} target="_blank" rel="noreferrer">
                     {p.mint} ↗
@@ -96,20 +99,33 @@ function Proof({ path, wallet, verify, label }) {
           {s.kind === 'passport' && (
             <>
               <strong>
-                累计 {s.hits}/{s.scored} 命中 · 连中 {s.streak} 次
+                {L('累计命中', 'Hits')} {s.hits}/{s.scored} · {L('连中', 'Streak')} {s.streak}
               </strong>
               <p>
-                近 30 天 {s.recent.hits}/{s.recent.scored} 命中 · 判断曲线不会按时完成，命中 {s.avoided}/
-                {s.negative} 次。待结算 {s.pending}，证据不足 {s.unknown}，均不计入命中率。
+                {L('近 30 天命中', '30-day hits')} {s.recent.hits}/{s.recent.scored} ·{' '}
+                {L('预测曲线未按期完成的命中次数', 'Correct negative picks')} {s.avoided}/{s.negative} ·{' '}
+                {L('待结算', 'Pending')} {s.pending} · {L('证据不足', 'Inconclusive')} {s.unknown}.{' '}
+                {L('后两项不计入命中率。', 'Pending and inconclusive picks are excluded.')}
               </p>
-              <p>护照含钱包地址摘要与战绩摘要，不含判断理由。分享前请确认。</p>
+              <PassportData s={s} />
+              <Cards key={item.receipt.digest} s={s} file={item.receipt} />
+              <p>
+                {L(
+                  '公开后可见账户摘要、判断时间、凭证摘要和结果，可被关联。分享前请确认。',
+                  'Sharing reveals linkable account and pick hashes, timestamps and results. Review before publishing.',
+                )}
+              </p>
             </>
           )}
           {s.kind === 'alerts' && (
             <p>已记录 {s.events.length} 条提醒。下载文件含个人到期记录和来源，请妥善保管。</p>
           )}
-          <p>ML-DSA-65 本地验签通过 · {time(s.checked)}</p>
-          <button onClick={() => verify(item.receipt)}>查看原文、下载与主网复验</button>
+          <p>
+            ML-DSA-65 {L('本地验签通过', 'Verified locally')} · {time(s.checked)}
+          </p>
+          <button onClick={() => verify(item.receipt)}>
+            {L('查看原文、下载与主网复验', 'Inspect, save & verify')}
+          </button>
           <Anchor key={item.receipt.digest} receipt={item.receipt} pin={() => {}} />
         </>
       )}
@@ -131,12 +147,17 @@ export function Passport({ wallet, verify }) {
   return (
     <div className="mp-intel">
       <h3>
-        <ShieldCheck /> Proof Passport · 战绩凭证
+        <ShieldCheck /> Quantum Passport
       </h3>
       {wallet ? (
-        <Proof path="passport" wallet={wallet} verify={verify} label="签发我的护照" />
+        <Proof path="passport" wallet={wallet} verify={verify} label={L('签发我的护照', 'Issue passport')} />
       ) : (
-        <p>登录钱包后，可生成近 30 天和累计战绩的后量子签名凭证。</p>
+        <p>
+          {L(
+            '登录钱包后，可生成近 30 天和累计战绩的后量子签名凭证。',
+            'Sign in to generate a post-quantum proof of your recent and lifetime results.',
+          )}
+        </p>
       )}
     </div>
   )
@@ -187,8 +208,9 @@ export function Alerts({ wallet, saved, notes, verify, open, active, nav }) {
         <Bell /> Promise Alert · 承诺提醒
       </h3>
       <p>
-        关注 X Layer 项目后跟踪公开简介、可读取的关联 X 原帖与合约条件变化。Pump.fun 另跟踪创建者近期签名减仓。个人截止日按北京时间当晚结束，提前
-        24 小时提醒。站内每分钟刷新，服务休眠或来源受限可能漏报。
+        关注 X Layer 项目后跟踪公开简介、可读取的关联 X 原帖与合约条件变化。Pump.fun
+        另跟踪创建者近期签名减仓。个人截止日按北京时间当晚结束，提前 24
+        小时提醒。站内每分钟刷新，服务休眠或来源受限可能漏报。
       </p>
       {!wallet ? (
         <p>请先登录钱包，开启跨设备提醒。</p>
@@ -204,8 +226,10 @@ export function Alerts({ wallet, saved, notes, verify, open, active, nav }) {
             </summary>
             {data.coverage.map((x) => (
               <p key={x.mint}>
-                {saved.find((p) => p.id === x.mint || (x.mint.startsWith('0x') && p.id.toLowerCase()===x.mint))?.symbol || x.mint} ·{' '}
-                {x.checked ? time(x.checked) : '等待首次采样或来源暂不可用'}{' '}
+                {saved.find(
+                  (p) => p.id === x.mint || (x.mint.startsWith('0x') && p.id.toLowerCase() === x.mint),
+                )?.symbol || x.mint}{' '}
+                · {x.checked ? time(x.checked) : '等待首次采样或来源暂不可用'}{' '}
                 {x.limited ? ' · X 覆盖有限' : ''} {x.errors?.join('、')}
               </p>
             ))}
@@ -240,7 +264,9 @@ export function Alerts({ wallet, saved, notes, verify, open, active, nav }) {
               <button
                 onClick={() =>
                   open(
-                    saved.find((x) => x.id === e.mint || (e.mint.startsWith('0x') && x.id.toLowerCase()===e.mint)) || {
+                    saved.find(
+                      (x) => x.id === e.mint || (e.mint.startsWith('0x') && x.id.toLowerCase() === e.mint),
+                    ) || {
                       id: e.mint,
                       symbol: e.symbol,
                       chain: e.mint.startsWith('0x') ? 'X Layer' : 'Solana',

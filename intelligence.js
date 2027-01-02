@@ -21,6 +21,7 @@ export function score(rows) {
     avoided: negative.filter((r) => r.result.status === 'hit').length,
     unknown: rows.filter((r) => r.result?.status === 'unknown').length,
     recent: passport(rows.filter((r) => r.checked >= Date.now() - 30 * day)),
+    outcomes: rows.map(({digest,checked,result})=>({digest,checked,status:result?.status||'pending'})),
     commitment: hash(JSON.stringify(rows.map((r) => [r.digest, r.result]))),
   }
 }

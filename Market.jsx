@@ -1,3 +1,4 @@
+import {L} from './locale.js'
 import React,{useState,useEffect,useRef} from 'react'
 const cache = new Map(), queue = []
 let active=0
@@ -43,18 +44,18 @@ export function MarketPanel({p,usd}){
   const hasPool=p.poolLiquidity!=null||p.buys!=null||p.sells!=null
   const clock=n=>new Date(n).toLocaleString('zh-CN',{hour12:false})
   return <section className="mp-depth" ref={ref}>
-    <b>现价 {price(q?.price??p.price)}</b>
+    <b>{L("现价 ","Price ")}{price(q?.price??p.price)}</b>
     {q?.at ? <>
       <div className="mp-periods">{['5 分钟','1 小时','4 小时','24 小时'].map((label,i)=><div key={label}>{label}<br/><Move n={q.changes[i]}/></div>)}</div>
-      <div className="mp-facts"><span>流动性 <b>{usd(q.liquidity)}</b></span><span>持有人 <b>{q.holders?.toLocaleString()??'—'}</b></span>
-      <span>市值 <b>{usd(q.cap)}</b></span><span>24h 成交额 <b>{usd(q.volume)}</b></span></div>
-      <small>OKX · 按合约地址查询 · {clock(q.at)}</small>
+      <div className="mp-facts"><span>{L("流动性 ","Liquidity ")}<b>{usd(q.liquidity)}</b></span><span>{L("持有人 ","Holders ")}<b>{q.holders?.toLocaleString()??'—'}</b></span>
+      <span>{L("市值 ","MCap ")}<b>{usd(q.cap)}</b></span><span>{L("24h 成交额 ","24h vol. ")}<b>{usd(q.volume)}</b></span></div>
+      <small>{L("OKX · 按合约地址查询 · ","OKX · Address match · ")}{clock(q.at)}</small>
     </> : <small>{q?'OKX 行情暂缺，现价以列表数据为准':'正在核对 OKX 行情…'}</small>}
     {hasPool && <div className="mp-pool">
-      <b>当前交易池 · 24h</b>
-      <div className="mp-facts"><span>买入 {p.buys??'—'} 笔</span><span>卖出 {p.sells??'—'} 笔</span><span>池流动性 {usd(p.poolLiquidity)}</span><span>池成交额 {usd(p.poolVolume)}</span></div>
-      {p.created!=null&&<small>建池时间 {clock(p.created)}</small>}
-      <small>{p.dex?'DEX Screener':'GeckoTerminal'} · {clock(p.sampled)} · 仅此池</small>
+      <b>{L("当前交易池 · 24h","Pool · 24h")}</b>
+      <div className="mp-facts"><span>{L("买入 ","Buys ")}{p.buys??'—'} 笔</span><span>{L("卖出 ","Sells ")}{p.sells??'—'} 笔</span><span>{L("池流动性 ","Liquidity ")}{usd(p.poolLiquidity)}</span><span>{L("池成交额 ","Volume ")}{usd(p.poolVolume)}</span></div>
+      {p.created!=null&&<small>{L("建池时间 ","Pool created ")}{clock(p.created)}</small>}
+      <small>{p.dex?'DEX Screener':'GeckoTerminal'} · {clock(p.sampled)}{L(" · 仅此池"," · This pool only")}</small>
     </div>}
   </section>
 }

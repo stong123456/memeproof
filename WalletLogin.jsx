@@ -1,3 +1,4 @@
+import {L} from './locale.js'
 import React,{useState,useEffect,useRef} from 'react'
 import { Wallet, ChevronDown } from 'lucide-react'
 import {hexlify,toUtf8Bytes,getAddress} from 'ethers'
@@ -60,12 +61,12 @@ export default function WalletLogin({address,update}){
  finally{spin(false)}
  }
  return <div className="login" ref={box}>
- <button className="walletButton" aria-expanded={menu} disabled={busy||address===undefined} onClick={()=>toggle(!menu)}><Wallet size={17}/>{address?address.slice(0,5)+'…'+address.slice(-4):'钱包登录'}<ChevronDown size={14}/></button>
+ <button className="walletButton" aria-expanded={menu} disabled={busy||address===undefined} onClick={()=>toggle(!menu)}><Wallet size={17}/>{address?address.slice(0,5)+'…'+address.slice(-4):L("钱包登录","Sign in")}<ChevronDown size={14}/></button>
  {menu&&<div className="walletMenu">
- <b>X Layer 主网 · 196</b>
- {address?<><p>{address}</p><p>关注、个人记录和挑战战绩按钱包同步。</p><button onClick={logout}>退出登录</button></>:<>
- <p>使用一次签名登录，免费参与挑战。不会发起转账或代币授权，游客战绩单独保留。</p>
- <button disabled={busy} onClick={login}>{busy?'请在钱包中确认…':'连接钱包并签名'}</button></>}
+ <b>{L("X Layer 主网 · 196","X Layer Mainnet · 196")}</b>
+ {address?<><p>{address}</p><p>{L("关注、个人记录和挑战战绩按钱包同步。","Watchlists, notes and results sync with your wallet.")}</p><button onClick={logout}>{L("退出登录","Sign out")}</button></>:<>
+ <p>{L("使用一次签名登录，免费参与挑战。不会发起转账或代币授权，游客战绩单独保留。","Sign once for free challenges. No transfer or approval. Guest history stays separate.")}</p>
+ <button disabled={busy} onClick={login}>{busy?L("请在钱包中确认…","Check your wallet…"):L("连接钱包并签名","Connect and sign")}</button></>}
  {err&&<p role="alert">{err}</p>}
  </div>}</div>
 }

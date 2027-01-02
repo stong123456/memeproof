@@ -1,3 +1,4 @@
+import {L} from './locale.js'
 import React,{useEffect,useState} from 'react'
 import {reputation} from './reputation.js'
 import './detail.css'
@@ -18,8 +19,8 @@ export function ChartPanel({id}){
  const y=n=>max===min?100:12+174*(max-n)/(max-min)
  const index=Math.min(hover??rows.length-1,rows.length-1), current=rows[index]
  return <section className="mini-chart">
- <div className="row"><b>Mini K 线 · USD</b>{['hour','day'].map(k=><button key={k} aria-pressed={k===period} onClick={()=>{if(k!==period){point(null);set(null);choose(k)}}}>{k==='hour'?'1 小时':'1 天'}</button>)}</div>
- {!current?<p>{data?'暂无可核对的交易池 K 线。':'正在核对交易池与代币地址…'}{data&&<button onClick={()=>{set(null);again(retry+1)}}>重试</button>}</p>:<>
+ <div className="row"><b>{L("Mini K 线 · USD","Chart · USD")}</b>{['hour','day'].map(k=><button key={k} aria-pressed={k===period} onClick={()=>{if(k!==period){point(null);set(null);choose(k)}}}>{k==='hour'?L("1 小时","1h"):L("1 天","1d")}</button>)}</div>
+ {!current?<p>{data?'暂无可核对的交易池 K 线。':'正在核对交易池与代币地址…'}{data&&<button onClick={()=>{set(null);again(retry+1)}}>{L("重试","Retry")}</button>}</p>:<>
  <small>{data.stale?'上游暂不可用 · 历史缓存':'行情采集'} · {new Date(data.at).toLocaleString('zh-CN')}</small>
  {data.sampled&&<small>OKX 现价采样 · 非逐笔行情，仅含有采样的时段，无成交量。</small>}
  <p>{new Date(current[0]*1000).toLocaleString('zh-CN')}{!data.sampled&&' · 成交额 $'+fmt(current[5])}</p>
@@ -42,7 +43,7 @@ export function ChartPanel({id}){
 export function Reputation({quote,claims,proof,id}){
  const r=reputation(quote,claims)
  return <section className="mp-rep">
- <div className="row"><b>项目信誉评分</b><strong>{r.score==null?(r.observedScore==null?(r.transferScore==null?'总分待核实':'转入对账 '+r.transferScore+' / 100'):'机制综合 '+r.observedScore+' / 100'):r.score+' / 100'}</strong></div>
+ <div className="row"><b>{L("项目信誉评分","Evidence score")}</b><strong>{r.score==null?(r.observedScore==null?(r.transferScore==null?L("总分待核实","Score unavailable"):'转入对账 '+r.transferScore+' / 100'):'机制综合 '+r.observedScore+' / 100'):r.score+' / 100'}</strong></div>
  {r.transferSamples>0&&<div className="mp-observed"><b>转入黑洞 · 对账覆盖分 {r.transferScore??'—'} / 100</b><p>{r.transferSamples} 笔样本中有 {r.balanced} 笔与交易池储备、合约账本或钱包兑换记录相符。至少 3 笔后按对账成功占比计分。此分只反映样本证据覆盖，不计作回购或承诺履约。</p></div>}
  {r.samples>0&&<div className="mp-observed"><b>回购资金核对</b><p>已核实 {r.samples} 笔回购转黑洞，{r.matched} 笔当次费用分配与回购支出完全一致，{r.carried} 笔由早期留存补足，{r.ledger} 笔核对了合约账本或路由领取额，其余 {r.samples-r.matched-r.carried-r.ledger} 笔未核实全部资金来源。机制分 {r.mechanism??'—'}。</p><details><summary>如何计算？</summary><p>最近最多 12 笔匹配链路的样本，至少 3 笔。机制分由已核实的兑换与转黑洞链路占 50 分，当次分配、留存、合约账本或路由领取金额对账成功的比例占 50 分。机制综合分由机制分 60% 和市场结构 40% 组成。未覆盖所有收费交易，不能据此判断承诺兑现率或总供应减少。</p></details></div>}
  <div className="score-pair"><b>市场结构 <em>{r.structure??'—'}</em> / 100</b><b>承诺履约 <em>{r.delivery??'—'}</em> / 100</b></div>

@@ -1,3 +1,5 @@
+import { tr } from './locale.js'
+import { L } from './locale.js'
 import { ShareProof } from './PublicProof.jsx'
 import { verifiedBlock } from './specimens.js'
 import { NativeInfo } from './Intel.jsx'
@@ -67,15 +69,21 @@ export function Stats({ verify, copy, Avatar, usd }) {
       <div id="mainnet">
         <div className="row title">
           <h2>
-            <ShieldCheck />X Layer 后量子代币存证库
+            <ShieldCheck />
+            {L('X Layer 后量子代币存证库', 'X Layer post-quantum proofs')}
           </h2>
           <b>
-            {new Set(files.map((f) => f.token)).size} 个代币 · {files.length} 份记录
+            {new Set(files.map((f) => f.token)).size}
+            {L(' 个代币 · ', '  tokens · ')}
+            {files.length}
+            {L(' 份记录', '  records')}
           </b>
         </div>
         <p>
-          量子猫与 Fartcoin 的 ML-DSA-65
-          凭证可在主网只读复验，无需连接钱包。存证核对记录完整性，不代表代币安全。行情独立更新。
+          {L(
+            '量子猫与 Fartcoin 的 ML-DSA-65 凭证可在主网只读复验，无需连接钱包。存证核对记录完整性，不代表代币安全。行情独立更新。',
+            'Check Quantum Cat and Fartcoin on mainnet without a wallet. ML-DSA-65 verifies record integrity. Token safety is not certified. Quotes update separately.',
+          )}
         </p>
         <div className="library-tools">
           <div>
@@ -92,7 +100,7 @@ export function Stats({ verify, copy, Avatar, usd }) {
                   more(2)
                 }}
               >
-                {t}
+                {tr(t)}
               </button>
             ))}
           </div>
@@ -101,8 +109,8 @@ export function Stats({ verify, copy, Avatar, usd }) {
             <input
               type="search"
               value={query}
-              placeholder="搜索名称、代币地址或交易哈希"
-              aria-label="搜索存证"
+              placeholder={L('搜索名称、代币地址或交易哈希', 'Name, address or transaction')}
+              aria-label={L('搜索存证', 'Find proof')}
               onChange={(e) => {
                 search(e.target.value)
                 more(2)
@@ -110,7 +118,9 @@ export function Stats({ verify, copy, Avatar, usd }) {
             />
           </label>
         </div>
-        {!matches.length && <p>{ready ? '没有匹配的存证' : error || '正在读取存证…'}</p>}
+        {!matches.length && (
+          <p>{ready ? L('没有匹配的存证', 'No matching proofs') : error || '正在读取存证…'}</p>
+        )}
         <div className="specimens">
           {matches.slice(0, limit).map((m) => (
             <Specimen key={m.digest} {...{ m, verify, copy, Avatar, usd, time: data?.time }} />
@@ -118,7 +128,7 @@ export function Stats({ verify, copy, Avatar, usd }) {
         </div>
         {matches.length > limit && (
           <button className="heat-more" onClick={() => more(limit + 6)}>
-            查看更多 ↓
+            {L('查看更多 ↓', 'More ↓')}
           </button>
         )}
       </div>
@@ -149,30 +159,37 @@ export function PlatformStats() {
     <div id="stats">
       <div className="row title">
         <h2>
-          <BarChart3 /> 平台数据
+          <BarChart3 />
+          {L(' 平台数据', ' Platform data')}
         </h2>
-        <button onClick={refresh}>刷新 ↻</button>
+        <button onClick={refresh}>{L('刷新 ↻', 'Refresh ↻')}</button>
       </div>
       <div className="stat-grid">
         {Object.entries(labels).map(([k, label]) => (
           <div key={k}>
-            <small>{label}</small>
+            <small>{tr(label)}</small>
             <strong>{data?.[k]?.toLocaleString() ?? '—'}</strong>
           </div>
         ))}
       </div>
       <p role="status">
         {error} {data && '统计于 ' + new Date(data.time).toLocaleString('zh-CN')}{' '}
-        {data?.stale ? ' · 采集延迟，显示上次结果' : ''} · 每分钟刷新 · — 表示暂缺数据
+        {data?.stale ? L(' · 采集延迟，显示上次结果', ' · Feed delayed') : ''}
+        {L(' · 每分钟刷新 · — 表示暂缺数据', ' · Updates each minute · — unavailable')}
       </p>
       <details>
-        <summary>这些数字如何统计？</summary>
+        <summary>{L('这些数字如何统计？', 'How are figures calculated?')}</summary>
         <p>
-          项目、承诺和创建钱包来自当前采集器最近 500
-          条项目记录中可识别的公开声明，按项目最新版本统计，重启后重新采集。创建钱包按地址去重，不代表身份认证。
+          {L(
+            '项目、承诺和创建钱包来自当前采集器最近 500 条项目记录中可识别的公开声明，按项目最新版本统计，重启后重新采集。创建钱包按地址去重，不代表身份认证。',
+            'Counts cover recognized public claims in the latest window of up to 500 profiles. The window rebuilds on restart. Creator addresses do not establish identity.',
+          )}
         </p>
         <p>
-          挑战身份按已提交判断的钱包或游客标识去重，不等于独立真人。有效结算仅含命中和未命中。签名凭证从看板上线起按摘要去重，含公开样本与自动采集。主网存证仅计经本站核对的不同摘要，不含模拟。计数属于服务活动，不能证明外部用户规模。
+          {L(
+            '挑战身份按已提交判断的钱包或游客标识去重，不等于独立真人。有效结算仅含命中和未命中。签名凭证从看板上线起按摘要去重，含公开样本与自动采集。主网存证仅计经本站核对的不同摘要，不含模拟。计数属于服务活动，不能证明外部用户规模。',
+            'Players are guest or wallet identifiers. Settled picks exclude unknowns. Signed files include samples and automatic collection. Deployments count confirmed distinct digests only. These totals do not establish user numbers.',
+          )}
         </p>
       </details>
     </div>
@@ -240,7 +257,11 @@ function Specimen({ m, verify, copy, Avatar, usd, time }) {
       const a = await r.json()
       if (!r.ok) throw Error()
       verifiedBlock(a, tx)
-      show('主网验签通过 · 区块 #' + a.height + (tx ? ' · 合约已匹配' : ' · 未核对部署'))
+      show(
+        '主网验签通过 · 区块 #' +
+          a.height +
+          (tx ? L(' · 合约已匹配', ' · Matched') : L(' · 未核对部署', ' · Unchecked')),
+      )
     } catch {
       show('复验未通过或节点暂不可用，请重试')
     }
@@ -251,22 +272,22 @@ function Specimen({ m, verify, copy, Avatar, usd, time }) {
       <div className="token-heading">
         <Avatar p={{ id: token, symbol, img: quote.img }} />
         <div>
-          <small>{cat ? 'X Layer · 原生资产' : 'Pump.fun · Solana'}</small>
+          <small>{cat ? L('X Layer · 原生资产', 'X Layer native') : 'Pump.fun · Solana'}</small>
           <h3>
             <a href={'/token/' + (cat ? 'xlayer/' : 'solana/') + token}>{symbol} ↗</a>
           </h3>
         </div>
-        <span>{tx ? '✓ 已确认' : '回执待核对'}</span>
+        <span>{tx ? L('✓ 已确认', '✓ Confirmed') : L('回执待核对', 'Pending')}</span>
       </div>
-      <button className="lib-address" onClick={() => copy(token)} title="复制代币地址">
+      <button className="lib-address" onClick={() => copy(token)} title={L('复制代币地址', 'Copy address')}>
         <span>
-          {cat ? '代币合约' : 'Mint'} · {token}
+          {cat ? L('代币合约', 'Token') : 'Mint'} · {token}
         </span>
         <Copy size={14} />
       </button>
       <div className="lib-ticker">
         <div>
-          <small>价格</small>
+          <small>{L('价格', 'Price')}</small>
           <b>
             {quote.price > 0
               ? '$' +
@@ -275,62 +296,72 @@ function Specimen({ m, verify, copy, Avatar, usd, time }) {
           </b>
         </div>
         <div>
-          <small>市值</small>
+          <small>{L('市值', 'MCap')}</small>
           <b>{usd(quote.cap)}</b>
         </div>
         <div>
-          <small>24h 成交额</small>
+          <small>{L('24h 成交额', '24h vol.')}</small>
           <b>{usd(quote.volume)}</b>
         </div>
       </div>
       <div className="row lib-meta">
-        <small>{quote.at ? '行情采集 ' + new Date(quote.at).toLocaleTimeString('zh-CN') : '行情暂缺'}</small>
+        <small>
+          {quote.at
+            ? '行情采集 ' + new Date(quote.at).toLocaleTimeString('zh-CN')
+            : L('行情暂缺', 'No quote')}
+        </small>
         <a href={link} target="_blank" rel="noreferrer">
-          看 K 线 ↗
+          {L('看 K 线 ↗', 'Chart ↗')}
         </a>
       </div>
       <p>
-        {tx ? 'X Layer · 区块 #' + tx.block : '尚无确认回执'} ·{' '}
-        {problem || (receipt ? 'ML-DSA-65 验签通过' : '校验中…')}
+        {tx ? 'X Layer · 区块 #' + tx.block : L('尚无确认回执', 'Unconfirmed')} ·{' '}
+        {problem || (receipt ? L('ML-DSA-65 验签通过', 'ML-DSA-65 verified') : L('校验中…', 'Checking…'))}
       </p>
       <div className="guide-actions">
         <button className="check-chain" disabled={!receipt || network === '复验中…'} onClick={recheck}>
-          主网复验
+          {L('主网复验', 'Verify on mainnet')}
         </button>
         {tx && (
           <a href={'https://www.oklink.com/x-layer/tx/' + tx.txid} target="_blank" rel="noreferrer">
-            查看交易 ↗
+            {L('查看交易 ↗', 'Transaction ↗')}
           </a>
         )}
-        {receipt && <button onClick={() => download(receipt)}>下载 JSON ↓</button>}
+        {receipt && <button onClick={() => download(receipt)}>{L('下载 JSON ↓', 'Save JSON ↓')}</button>}
       </div>
       {network && <p role="status">{network}</p>}
       <details>
-        <summary>存证详情与原件</summary>
+        <summary>{L('存证详情与原件', 'Proof & original')}</summary>
         {tx && (
           <>
             <ShareProof txid={tx.txid} />
-            <p>存证合约（与代币地址不同）</p>
+            <p>{L('存证合约（与代币地址不同）', 'Proof contract (separate from token)')}</p>
             <code>{tx.addr}</code>
-            <p>部署交易</p>
+            <p>{L('部署交易', 'Deployment')}</p>
             <code>{tx.txid}</code>
           </>
         )}
-        <p>签名快照摘要</p>
+        <p>{L('签名快照摘要', 'Snapshot digest')}</p>
         <code>{digest}</code>
         {receipt && (
           <button className="black" onClick={() => verify(receipt)}>
-            查看原件
+            {L('查看原件', 'Open original')}
           </button>
         )}
         {s && (
           <details>
-            <summary>展开快照 · {new Date(s.checked).toLocaleString('zh-CN')}</summary>
+            <summary>
+              {L('展开快照 · ', 'Expand · ')}
+              {new Date(s.checked).toLocaleString('zh-CN')}
+            </summary>
             {cat ? (
               <NativeInfo s={s} />
             ) : (
               <>
-                <p>创建钱包 {s.creator}</p>
+                <p>
+                  {L('创建钱包 ', 'Creator ')}
+                  {s.creator}
+                </p>
                 {s.projects.map((p) => (
                   <a key={p.mint} href={'https://pump.fun/coin/' + p.mint} target="_blank" rel="noreferrer">
                     {p.symbol} · {p.mint.slice(0, 6)}…{p.mint.slice(-6)} ↗

@@ -1,3 +1,5 @@
+import {history} from './proof-cache.js'
+import {usageReport,deploymentReport} from './transparency.js'
 import { readDeployment } from './public-proof.js'
 import {protocolTick} from './protocol-index.js'
 import {archive,indexFlows} from './flow-history.js'
@@ -58,6 +60,17 @@ const dex = 'https://api.dexscreener.com/'
 const gecko = 'https://api.geckoterminal.com/api/v2/networks/x-layer/'
 
 async function api(path, q, local = false) {
+  if(path==='story'){
+    const layer=q.startsWith('0x')
+    const data=layer?{receipt:await api('layer',q)}:await api('statement',q)
+    if(!data.receipt)return data
+    const versions=await history(data.receipt).catch(()=>null)
+    return {...data,versions}
+  }
+  if(path==='usage'){
+    const [activity,deployment]=await Promise.all([usageReport().catch(()=>null),deploymentReport(rpc).catch(()=>null)])
+    return {activity,deployment}
+  }
   if (path === 'candles') return candles(q, async id=>{
     const rows=(await coverage()).rows.filter(p=>p.id===id && p.pool)
     return rows.length?rows:api('search',id)
@@ -91,7 +104,7 @@ async function api(path, q, local = false) {
   if (path === 'statement' && validAddress(q)) {
     const data = await monitor.get(q)
     const snapshot = statement(data)
-    return snapshot ? { ...data, receipt: signSnapshot({ ...snapshot, kind: 'statement' }) } : data
+    return snapshot ? { ...data, receipt: signSnapshot({ ...snapshot, symbol:data.symbol, kind: 'statement' }) } : data
   }
   if (path === 'claims') {
     if (q && !validAddress(q)) throw Error('无效地址')
@@ -239,7 +252,7 @@ export function startApi(server, local = false) {
       .catch(() => console.warn('样本计数暂不可用'))
   if (accountPool && process.env.RENDER_SERVICE_ID) {
     Promise.all([remember(cat), remember(featured)]).catch(() => console.warn('案例登记失败'))
-    const prune=()=>accountPool.query('delete from mp.market_history where at_ms<$1',[Date.now()-86400000]).catch(()=>{})
+    const prune=()=>accountPool.query(`delete from mp.market_history where at_ms < case when cache_key like 'v7:usage:%' then $1::bigint when cache_key like 'v7:%' then $2::bigint else $3::bigint end`,[Date.now()-2*86400000,Date.now()-30*86400000,Date.now()-86400000]).catch(()=>{})
     prune()
     const cleanup=setInterval(prune,3600000)
     cleanup.unref()

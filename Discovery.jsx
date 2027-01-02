@@ -1,3 +1,5 @@
+import { tr } from './locale.js'
+import { L } from './locale.js'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowDown,
@@ -60,7 +62,7 @@ function Flow({ p }) {
     <div className="mr-flow" title={'买入 ' + p.buys + ' 笔 · 卖出 ' + p.sells + ' 笔'}>
       <span className="mr-plus">{p.buys.toLocaleString('en')}</span> /{' '}
       <span className="mr-minus">{p.sells.toLocaleString('en')}</span>
-      {p.trades > 0 && <progress max={p.trades} value={p.buys} aria-label="买入笔数占比" />}
+      {p.trades > 0 && <progress max={p.trades} value={p.buys} aria-label={L('买入笔数占比', 'Buy share')} />}
     </div>
   )
 }
@@ -74,22 +76,27 @@ function Evidence({ p, open }) {
           rel="noreferrer"
           className="mr-proof"
         >
-          主网存证 ↗
+          {L('主网存证 ↗', 'Proof ↗')}
         </a>
       )}
       {p.claims.length > 0 && (
         <button onClick={() => open(p)} title={p.claims[0].quote}>
-          {p.claims.length} 条承诺
+          {p.claims.length}
+          {L(' 条承诺', '  claims')}
         </button>
       )}
       {p.activity && (
-        <button className="mr-sell" title="查看项目钱包与卖出记录" onClick={() => open(p)}>
+        <button
+          className="mr-sell"
+          title={L('查看项目钱包与卖出记录', 'Wallet activity')}
+          onClick={() => open(p)}
+        >
           {p.activity.tags[0] || '资金异动'}
         </button>
       )}
-      {p.live && <span className="mr-live">直播中</span>}
+      {p.live && <span className="mr-live">{L('直播中', 'Live')}</span>}
       {!p.claims.length && !p.activity && !p.proofs.length && !p.live && (
-        <span className="mr-none">暂无记录</span>
+        <span className="mr-none">{L('暂无记录', 'No records')}</span>
       )}
     </div>
   )
@@ -138,9 +145,10 @@ function Highlights({ rows, open, showMoves }) {
         >
           <ShieldCheck />
           <span>
-            主网凭证<b>{proof.symbol}</b>
+            {L('主网凭证', 'On-chain proof')}
+            <b>{proof.symbol}</b>
           </span>
-          <small>X Layer · 复验</small>
+          <small>{L('X Layer · 复验', 'X Layer · Verify')}</small>
           <ArrowUpRight size={16} />
         </a>
       )}
@@ -148,9 +156,13 @@ function Highlights({ rows, open, showMoves }) {
         <button className="mr-spot" onClick={() => open(fresh)}>
           <Sparkles />
           <span>
-            最新交易池<b>{fresh.symbol}</b>
+            {L('最新交易池', 'Newest pool')}
+            <b>{fresh.symbol}</b>
           </span>
-          <small>建池 {age(fresh.created)}</small>
+          <small>
+            {L('建池 ', 'Age ')}
+            {age(fresh.created)}
+          </small>
           <ArrowUpRight size={16} />
         </button>
       )}
@@ -158,10 +170,12 @@ function Highlights({ rows, open, showMoves }) {
         <button className="mr-spot" onClick={showMoves}>
           <Activity />
           <span>
-            资金异动榜首<b>{event.symbol}</b>
+            {L('资金异动榜首', 'Top net sales')}
+            <b>{event.symbol}</b>
           </span>
           <small>
-            净卖出 {Number(event.activity.total).toLocaleString('en', { maximumSignificantDigits: 3 })} OKB
+            {L('净卖出 ', 'Net sales ')}
+            {Number(event.activity.total).toLocaleString('en', { maximumSignificantDigits: 3 })} OKB
           </small>
           <ArrowUpRight size={16} />
         </button>
@@ -199,7 +213,8 @@ function Comparison({ items, close, usd, open, Avatar, copy }) {
       '项目档案',
       (p) => (
         <button onClick={() => open(p)}>
-          打开档案 <ArrowUpRight size={15} />
+          {L('打开档案 ', 'Open profile ')}
+          <ArrowUpRight size={15} />
         </button>
       ),
     ],
@@ -217,20 +232,22 @@ function Comparison({ items, close, usd, open, Avatar, copy }) {
       <div>
         <div className="mr-bar">
           <GitCompareArrows />
-          <h2 id="compare-title">项目对比</h2>
-          <button aria-label="关闭对比" onClick={close}>
+          <h2 id="compare-title">{L('项目对比', 'Compare projects')}</h2>
+          <button aria-label={L('关闭对比', 'Close')} onClick={close}>
             <X />
           </button>
         </div>
         <p>
-          按合约地址比对，—
-          表示数据缺失。关联卖出为榜单观测窗口内发行钱包及接收地址的合计，不能全部归给发行人。
+          {L(
+            '按合约地址比对，— 表示数据缺失。关联卖出为榜单观测窗口内发行钱包及接收地址的合计，不能全部归给发行人。',
+            'Matched by address. Missing data shows as —. Sales include recipients and cannot all be attributed to the issuer.',
+          )}
         </p>
         <div className="mr-scroll">
           <table>
             <thead>
               <tr>
-                <th>项目</th>
+                <th>{L('项目', 'Project')}</th>
                 {items.map((p) => (
                   <th key={p.id}>
                     <Identity {...{ p, Avatar, open, copy }} />
@@ -241,7 +258,7 @@ function Comparison({ items, close, usd, open, Avatar, copy }) {
             <tbody>
               {fields.map(([label, render]) => (
                 <tr key={label}>
-                  <th>{label}</th>
+                  <th>{tr(label)}</th>
                   {items.map((p) => (
                     <td key={p.id}>{render(p)}</td>
                   ))}
@@ -311,7 +328,7 @@ export function Discovery({ db, errors, saved, busy, Avatar, open, star, copy, g
   const sort = (k) => patch({ sort: k, dir: filters.sort === k && filters.dir === 'desc' ? 'asc' : 'desc' })
   const sortButton = (k) => (
     <button className="mr-sort" aria-pressed={filters.sort === k} onClick={() => sort(k)}>
-      {orders[k]}
+      {tr(orders[k])}
       {filters.sort !== k ? (
         <ArrowUpDown size={12} />
       ) : filters.dir === 'desc' ? (
@@ -330,14 +347,14 @@ export function Discovery({ db, errors, saved, busy, Avatar, open, star, copy, g
     <div className="mr">
       <Highlights {...{ rows, open, showMoves }} />
       <div className="mr-bar">
-        <div className="mr-chains" role="group" aria-label="选择网络">
+        <div className="mr-chains" role="group" aria-label={L('选择网络', 'Network')}>
           {[
             ['all', '全部网络'],
             ['x', 'X Layer'],
             ['sol', 'Solana'],
           ].map(([key, label]) => (
             <button key={key} aria-pressed={filters.chain === key} onClick={() => patch({ chain: key })}>
-              {label}
+              {tr(label)}
             </button>
           ))}
         </div>
@@ -345,29 +362,30 @@ export function Discovery({ db, errors, saved, busy, Avatar, open, star, copy, g
           <Search size={16} />
           <input
             type="search"
-            aria-label="搜索雷达项目"
+            aria-label={L('搜索雷达项目', 'Search radar')}
             maxLength={90}
-            placeholder="搜索名称或合约地址"
+            placeholder={L('搜索名称或合约地址', 'Search name or address')}
             value={filters.q}
             onChange={(e) => patch({ q: e.target.value })}
           />
         </label>
         <button className="mr-action" aria-expanded={advanced} onClick={() => expand(!advanced)}>
           <SlidersHorizontal size={16} />
-          筛选{active ? ' •' : ''}
+          {L('筛选', 'Filters')}
+          {active ? ' •' : ''}
         </button>
         <button
           className="mr-action"
-          aria-label="复制筛选链接"
-          title="复制筛选链接"
+          aria-label={L('复制筛选链接', 'Copy filters')}
+          title={L('复制筛选链接', 'Copy filters')}
           onClick={() => copy(location.origin + '/' + radarHash(filters))}
         >
           <Link2 size={17} />
         </button>
         <button
           className="mr-action"
-          aria-label={filters.mode === 'list' ? '切换卡片' : '切换列表'}
-          title={filters.mode === 'list' ? '切换卡片' : '切换列表'}
+          aria-label={filters.mode === 'list' ? L('切换卡片', 'Cards') : L('切换列表', 'List')}
+          title={filters.mode === 'list' ? L('切换卡片', 'Cards') : L('切换列表', 'List')}
           onClick={() => patch({ mode: filters.mode === 'list' ? 'cards' : 'list' })}
         >
           {filters.mode === 'list' ? <LayoutGrid size={17} /> : <List size={17} />}
@@ -377,20 +395,20 @@ export function Discovery({ db, errors, saved, busy, Avatar, open, star, copy, g
         <div className="mr-advanced">
           {Object.entries({ minCap: '最低市值', liquidity: '最低流动性' }).map(([key, label]) => (
             <label key={key}>
-              {label}
+              {tr(label)}
               <select value={filters[key]} onChange={(e) => patch({ [key]: Number(e.target.value) })}>
                 {thresholds.map((n) => (
                   <option key={n} value={n}>
-                    {n ? usd(n) : '不限'}
+                    {n ? usd(n) : L('不限', 'Any')}
                   </option>
                 ))}
               </select>
             </label>
           ))}
-          <button onClick={() => patch(defaults)}>重置全部</button>
+          <button onClick={() => patch(defaults)}>{L('重置全部', 'Reset all')}</button>
         </div>
       )}
-      <div className="mr-lenses" role="group" aria-label="项目分类">
+      <div className="mr-lenses" role="group" aria-label={L('项目分类', 'Categories')}>
         {Object.entries(lenses).map(([k, v]) => (
           <button
             key={k}
@@ -406,36 +424,48 @@ export function Discovery({ db, errors, saved, busy, Avatar, open, star, copy, g
               })
             }
           >
-            {v} <small>{counts[k]}</small>
+            {tr(v)} <small>{counts[k]}</small>
           </button>
         ))}
       </div>
       <div className="mr-info">
         <span>
-          {busy ? '正在更新…' : stamp ? '最近请求 ' + new Date(stamp).toLocaleTimeString('zh-CN') : ''} ·{' '}
-          {result.length} 个项目
+          {busy
+            ? L('正在更新…', 'Updating…')
+            : stamp
+              ? L('最近请求 ', 'Updated ') + new Date(stamp).toLocaleTimeString('zh-CN')
+              : ''}{' '}
+          · {result.length}
+          {L(' 个项目', '  projects')}
         </span>
         <select
-          aria-label="排序指标"
+          aria-label={L('排序指标', 'Sort by')}
           value={filters.sort}
           onChange={(e) => patch({ sort: e.target.value, dir: 'desc' })}
         >
           {Object.entries(orders).map(([k, label]) => (
             <option key={k} value={k}>
-              {label}
+              {tr(label)}
             </option>
           ))}
         </select>
-        <button onClick={() => sort(filters.sort)}>{filters.dir === 'desc' ? '降序 ↓' : '升序 ↑'}</button>
+        <button onClick={() => sort(filters.sort)}>
+          {filters.dir === 'desc' ? L('降序 ↓', 'Desc ↓') : L('升序 ↑', 'Asc ↑')}
+        </button>
       </div>
-      {db.wallets && !errors.wallets && !activity && <p role="alert">资金榜签名核对失败，已隐藏相关标签。</p>}
+      {db.wallets && !errors.wallets && !activity && (
+        <p role="alert">
+          {L('资金榜签名核对失败，已隐藏相关标签。', 'Could not verify the activity signature. Tags hidden.')}
+        </p>
+      )}
       {!result.length ? (
         <div className="mr-empty">
           {busy ? (
-            '正在读取项目…'
+            L('正在读取项目…', 'Loading…')
           ) : (
             <>
-              没有符合当前条件的项目。<button onClick={() => patch(defaults)}>清除筛选</button>
+              {L('没有符合当前条件的项目。', 'No matching projects.')}
+              <button onClick={() => patch(defaults)}>{L('清除筛选', 'Clear filters')}</button>
             </>
           )}
         </div>
@@ -444,16 +474,16 @@ export function Discovery({ db, errors, saved, busy, Avatar, open, star, copy, g
       ) : (
         <div className="mr-table">
           <div className="mr-row mr-head">
-            <span>对比</span>
-            <span>项目 / 地址</span>
-            <span>价格</span>
+            <span>{L('对比', 'Pick')}</span>
+            <span>{L('项目 / 地址', 'Project / Address')}</span>
+            <span>{L('价格', 'Price')}</span>
             {sortButton(movement)}
             {sortButton(volume)}
             {sortButton('cap')}
             {sortButton('liquidity')}
-            <span>24h 买 / 卖</span>
-            <span>证据与动态</span>
-            <span>关注</span>
+            <span>{L('24h 买 / 卖', '24h B / S')}</span>
+            <span>{L('证据与动态', 'Evidence')}</span>
+            <span>{L('关注', 'Star')}</span>
           </div>
           {result.slice(0, limit).map((p) => {
             const checked = picks.includes(p.id)
@@ -469,37 +499,40 @@ export function Discovery({ db, errors, saved, busy, Avatar, open, star, copy, g
                   {checked && <Check size={14} />}
                 </button>
                 <Identity {...{ p, Avatar, open, copy, collect }} />
-                <span data-label="价格">{price(p.price)}</span>
-                <span data-label={orders[movement]}>
+                <span data-label={L('价格', 'Price')}>{price(p.price)}</span>
+                <span data-label={tr(orders[movement])}>
                   <Change n={p[movement]} />
                 </span>
-                <span className={mobileKey ? 'mr-swap-metric' : ''} data-label={orders[volume]}>
+                <span className={mobileKey ? 'mr-swap-metric' : ''} data-label={tr(orders[volume])}>
                   {usd(p[volume])}
                 </span>
-                <span data-label="市值">{usd(p.cap)}</span>
+                <span data-label={L('市值', 'MCap')}>{usd(p.cap)}</span>
                 <span
-                  data-label="流动性"
+                  data-label={L('流动性', 'Liquidity')}
                   title={
                     p.poolLiquidity != null
-                      ? '交易池流动性'
+                      ? L('交易池流动性', 'Pool liquidity')
                       : p.liquidity != null
-                        ? 'OKX 代币流动性'
-                        : '暂无数据'
+                        ? L('OKX 代币流动性', 'OKX liquidity')
+                        : L('暂无数据', 'No data')
                   }
                 >
                   {usd(p.liquidity)}
                 </span>
-                <div data-label="24h 买 / 卖">
+                <div data-label={L('24h 买 / 卖', '24h B / S')}>
                   <Flow p={p} />
                 </div>
                 <div className="mr-evidence">
                   <Evidence p={p} open={open} />
                   {(filters.lens === 'fresh' || filters.sort === 'created') && p.created && (
-                    <small title={time(p.created)}>建池 {age(p.created)}</small>
+                    <small title={time(p.created)}>
+                      {L('建池 ', 'Age ')}
+                      {age(p.created)}
+                    </small>
                   )}
                 </div>
                 {mobileKey && (
-                  <span className="mr-mobile-metric" data-label={orders[mobileKey]}>
+                  <span className="mr-mobile-metric" data-label={tr(orders[mobileKey])}>
                     {mobileKey === 'created'
                       ? age(p.created)
                       : mobileKey === 'trades'
@@ -515,7 +548,8 @@ export function Discovery({ db, errors, saved, busy, Avatar, open, star, copy, g
       )}
       {result.length > limit && (
         <button className="heat-more" onClick={() => more(limit + 24)}>
-          加载更多 · {limit} / {result.length} <ChevronDown size={15} />
+          {L('加载更多 · ', 'Load more · ')}
+          {limit} / {result.length} <ChevronDown size={15} />
         </button>
       )}
       {!!selected.length && (
@@ -528,9 +562,9 @@ export function Discovery({ db, errors, saved, busy, Avatar, open, star, copy, g
             </button>
           ))}
           <button className="mr-start" disabled={selected.length < 2} onClick={() => toggle(true)}>
-            开始对比
+            {L('开始对比', 'Compare')}
           </button>
-          <button aria-label="清空对比" onClick={() => mark([])}>
+          <button aria-label={L('清空对比', 'Clear picks')} onClick={() => mark([])}>
             <X size={19} />
           </button>
         </div>
@@ -547,19 +581,24 @@ export function Discovery({ db, errors, saved, busy, Avatar, open, star, copy, g
         />
       )}
       <details className="mr-help">
-        <summary>数据口径与证据来源</summary>
+        <summary>{L('数据口径与证据来源', 'Data and sources')}</summary>
         <p>
-          每分钟请求更新，行情来自不同采样时刻。缺少报价时按地址补充 OKX
-          可见项目行情。流动性优先使用池数据，其次为 OKX
-          代币口径。按合约地址去重，优先展示已收录的高成交额交易池。新池按交易池创建时间统计，不等于代币发行时间。市值和成交额以美元计，买卖按笔数计。—
-          表示尚未采集到对应指标。
+          {L(
+            '每分钟请求更新，行情来自不同采样时刻。缺少报价时按地址补充 OKX 可见项目行情。流动性优先使用池数据，其次为 OKX 代币口径。按合约地址去重，优先展示已收录的高成交额交易池。新池按交易池创建时间统计，不等于代币发行时间。市值和成交额以美元计，买卖按笔数计。— 表示尚未采集到对应指标。',
+            'Quotes refresh every minute at different sample times. Visible rows can use OKX quotes. Pool liquidity takes priority over token liquidity. Higher-volume pools are preferred per address. Pool age differs from token age. Prices and volume in USD, buys and sells by count. A dash means unavailable.',
+          )}
         </p>
         <p>
-          承诺来自 Pump.fun
-          公开简介，直播来自当前在播列表。异动标签来自签名资金榜，主网存证可按交易独立复验。暂无记录不表示没有风险。筛选链接不包含关注列表或登录信息。
+          {L(
+            '承诺来自 Pump.fun 公开简介，直播来自当前在播列表。异动标签来自签名资金榜，主网存证可按交易独立复验。暂无记录不表示没有风险。筛选链接不包含关注列表或登录信息。',
+            'Claims and live status come from Pump.fun. Activity uses a signed feed. Verify deployments by transaction. Missing records imply no safety guarantee. Shared filters exclude watchlists and login details.',
+          )}
         </p>
         {activity && (
-          <button onClick={() => verify(db.wallets)}>查看资金榜签名 · {time(activity.checked)} ↗</button>
+          <button onClick={() => verify(db.wallets)}>
+            {L('查看资金榜签名 · ', 'Inspect activity proof · ')}
+            {time(activity.checked)} ↗
+          </button>
         )}
       </details>
     </div>

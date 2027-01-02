@@ -1,3 +1,4 @@
+import {tr} from './locale.js'
 import {ActivityBoard} from './ActivityBoard.jsx'
 import {WalletNetwork} from './WalletNetwork.jsx'
 import {Funds} from './Funds.jsx'
@@ -44,6 +45,9 @@ import { Demo, Coverage, BoardMenu, VerifyButton } from './FrontPage.jsx'
 import { screen, paths, pageFeeds } from './screens.js'
 import './front.css'
 import { Discovery } from './Discovery.jsx'
+import {Lab, TimeMachine, Transparency} from './ProofHub.jsx'
+import {Shared,pulse,pin as productionPin} from './Cards.jsx'
+import {L,en,toggleLocale} from './locale.js'
 const short = (id) => id.slice(0, 5) + '…' + id.slice(-5)
 const usd = (n) =>
   n == null ? '—' : '$' + Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 }).format(n)
@@ -118,7 +122,7 @@ function Claims({ id, tick, verify, onEvidence }) {
   effect(() => {
     let stop = false
     onEvidence(null)
-    get('statement?q=' + encodeURIComponent(id))
+    get('story?q=' + encodeURIComponent(id))
       .then((a) => {
         if (stop) return
         if (!a.receipt) {
@@ -126,7 +130,7 @@ function Claims({ id, tick, verify, onEvidence }) {
           return set(a)
         }
         const { snapshot, fingerprint } = inspectReceipt(a.receipt)
-        checkFingerprint(fingerprint, import.meta.env.VITE_MEMEPROOF_TRUSTED_FINGERPRINT)
+        checkFingerprint(fingerprint, productionPin)
         if (
           snapshot.kind !== 'statement' ||
           snapshot.mint !== id ||
@@ -134,7 +138,7 @@ function Claims({ id, tick, verify, onEvidence }) {
           !Array.isArray(snapshot.samples)
         )
           throw Error('凭证与代币不匹配')
-        onEvidence({id,claims:snapshot.claims})
+        onEvidence({id,claims:snapshot.claims,receipt:a.receipt,s:snapshot,versions:a.versions})
         set({
           receipt: a.receipt,
           claims: snapshot.claims,
@@ -160,12 +164,12 @@ function Claims({ id, tick, verify, onEvidence }) {
       {data.claims?.map((c, i) => (
         <div key={i} className="finding">
           <div className="row">
-            <b>{c.kind}</b>
-            <mark>{c.status}</mark>
+            <b>{tr(c.kind)}</b>
+            <mark>{tr(c.status)}</mark>
           </div>
           <blockquote>{c.quote}</blockquote>
           <p>{c.reason}</p>
-          {c.deadline && <p>截止 {time(c.deadline)}</p>}
+          {c.deadline && <p>{L("截止 ","Deadline ")}{time(c.deadline)}</p>}
           {c.key === 'live' && (
             <details>
               <summary>近 24 小时在播采样 · {data.samples.length} 个分钟点</summary>
@@ -177,9 +181,7 @@ function Claims({ id, tick, verify, onEvidence }) {
       ))}
       {data.receipt && (
         <button className="capture" onClick={() => verify(data.receipt)}>
-          <ShieldCheck size={17} />
-          验证并下载声明凭证
-        </button>
+          <ShieldCheck size={17} />{L("验证并下载声明凭证","Check and download")}</button>
       )}
       {data.seen && (
         <>
@@ -195,7 +197,7 @@ function Claims({ id, tick, verify, onEvidence }) {
           </p>
           {data.history?.length > 0 && (
             <details>
-              <summary>历史版本</summary>
+              <summary>{L("历史版本","Versions")}</summary>
               {data.history.map((h) => (
                 <p key={h.seen}>
                   {time(h.seen)} · {h.text}
@@ -215,6 +217,8 @@ function fromPath(){
   return {id:id.startsWith('0x')?id.toLowerCase():id,shared:true,symbol:short(id),chain:id.startsWith('0x')?'X Layer':'Solana'}
 }
 function App() {
+  effect(()=>{pulse('visit')},[])
+  const [routeKey,setRouteKey]=state(location.hash)
   const [wallet, session] = state(undefined)
   const [verifying, verify] = state(null)
   const [looking, lookup] = state(false)
@@ -325,6 +329,7 @@ function App() {
       const token=fromPath()
       selectToken(token)
       if (!token) {
+        setRouteKey(location.hash)
         const route=screen(location.hash)
         go(history.state?.search ? '搜索结果' : route.page)
         setBoard(route.board)
@@ -419,7 +424,7 @@ function App() {
     const on = saved.some((a) => a.id === p.id)
     return (
       <button
-        aria-label={on ? '取消关注' : '关注'}
+        aria-label={on ? L("取消关注","Unstar") : L("关注","Star")}
         onClick={async () => {
           if (
             !(await save(
@@ -457,8 +462,7 @@ function App() {
         </button>
         <MarketLine p={p} />
         <div className="numbers">
-          <div>
-            市值<b>{usd(p.cap)}</b>
+          <div>{L("市值","MCap")}<b>{usd(p.cap)}</b>
           </div>
           <div>
             {p.volume == null && p.volume1h != null ? '1h 交易量' : '24h 交易量'}
@@ -468,8 +472,7 @@ function App() {
         <div className="row bottom chart-row">
           <label>{p.directoryTime ? 'X Layer · 目录' : p.claim ? 'CTO · Solana' : p.chain}</label>
           <Chart p={p} />
-          <button onClick={() => open(p)}>
-            查看档案 <ArrowRight size={17} />
+          <button onClick={() => open(p)}>{L("查看档案 ","View profile ")}<ArrowRight size={17} />
           </button>
         </div>
       </article>
@@ -494,7 +497,7 @@ function App() {
     match = selected && all.find(a => a.id === selected.id),
     p = selected?.shared ? match || {...selected,symbol:quote?.symbol || selected.symbol,name:quote?.name,img:quote?.img,price:quote?.price,cap:quote?.cap,volume:quote?.volume} : selected && match && !selected.archive
       ? {...match, ...selected, img:selected.img || match.img} : selected
-  effect(()=>{ document.title=p ? p.symbol+' · '+p.chain+' | MemeProof' : page==='首页' ? 'MemeProof · 查承诺，看兑现' : page+' · MemeProof' },[p?.symbol,p?.chain,page])
+  effect(()=>{ document.title=p ? p.symbol+' · '+p.chain+' | MemeProof' : page==='首页' ? L('MemeProof · 查承诺，看兑现','MemeProof · Check the proof') : tr(page)+' · MemeProof' },[p?.symbol,p?.chain,page])
   const watched = saved.map((s) => all.find((a) => a.id === s.id) || { ...s, cap: null, volume: null })
   const activeX = uniqueMarkets([...(errors.okx ? [] : db.okx?.rows || []), ...xPools]).filter(discoverable)
     .sort((a,b)=> (b.volume1h ?? -1)-(a.volume1h ?? -1) || (b.volume ?? -1)-(a.volume ?? -1))
@@ -516,18 +519,19 @@ function App() {
           <img src="/duck-256.png" alt="" />
           MemeProof
         </button>
-        <nav aria-label="主导航">
+        <nav aria-label={L("主导航","Navigation")}>
           {['首页', '存证库', '榜单', '发现', 'MemeLeague', 'CTO Watch'].map((n,i) => (
             <button key={n} aria-current={!selected && page === n ? 'page' : undefined} className={!selected && page === n ? 'active' : ''} onClick={() => nav(n)}>
-              <span className="desktop-tab">{n === '发现' ? 'MemeRadar' : n}</span>
-              <span className="small-tab">{['首页','存证库','榜单','发现','挑战','CTO'][i]}</span>
+              <span className="desktop-tab">{en?['Home','Proofs','Rankings','MemeRadar','MemeLeague','CTO Watch'][i]:n === '发现' ? 'MemeRadar' : n}</span>
+              <span className="small-tab">{(en?['Home','Proofs','Ranks','Radar','Play','CTO']:['首页','存证库','榜单','发现','挑战','CTO'])[i]}</span>
             </button>
           ))}
         </nav>
         <div className="accountbar">
-          <button className="favorite" aria-label="我的关注" onClick={() => nav('我的关注')}>
+          <button className="v7-language" onClick={toggleLocale} aria-label={L('Switch to English','切换中文')}>{L('EN','中文')}</button>
+          <button className="favorite" aria-label={L("我的关注","Watchlist")} onClick={() => nav('我的关注')}>
             <Star size={18} fill="#ffdc21" />
-            <span>我的关注 {saved.length || ''}</span>
+            <span>{L("我的关注 ","Watchlist ")}{saved.length || ''}</span>
           </button>
           <WalletLogin address={wallet} update={session} />
         </div>
@@ -545,29 +549,27 @@ function App() {
           <div className="art" />
           <div className="intro">
             <div className="motto">
-              <b><ShieldCheck size={16} strokeWidth={2.6} /> X LAYER</b> BUILD X · 抗量子专场
-            </div>
-            <h1>
-              查承诺，<span>看兑现。</span>
+              <b><ShieldCheck size={16} strokeWidth={2.6} /> X LAYER</b>{L(" BUILD X · 抗量子专场"," BUILD X · POST-QUANTUM")}</div>
+            <h1>{L("查承诺，","Don't trust. ")}<span>{L("看兑现。","Check the proof.")}</span>
             </h1>
-            <h3>追踪 Meme 项目承诺，在 X Layer 上复验抗量子签名。</h3>
+            <h3>{L("追踪 Meme 项目承诺，在 X Layer 上复验抗量子签名。","Trace meme claims and verify post-quantum signatures on X Layer.")}</h3>
             <form onSubmit={search}>
               <Search size={22} />
               <input
-                aria-label="搜索代币"
+                aria-label={L("搜索代币","Search")}
                 required
                 maxLength="180"
                 value={q}
                 onChange={(e) => type(e.target.value)}
-                placeholder="代币名称、合约地址或 Pump.fun 链接"
+                placeholder={L("代币名称、合约地址或 Pump.fun 链接","Token, address or Pump.fun URL")}
               />
               <button disabled={looking} className="black">
-                {looking ? '查询中' : '查询'} <ArrowRight size={19} />
+                {looking ? L("查询中","Searching") : L("查询","Search")} <ArrowRight size={19} />
               </button>
             </form>
             <div className="hot">
               <Flame size={17} fill="#ff8c45" />
-              {activeX.length ? 'X Layer' : '快捷查询'}
+              {activeX.length ? 'X Layer' : L("快捷查询","Quick lookup")}
               {(activeX.length ? activeX : activePump).slice(0, 3).map((a) => (
                 <button key={a.id} onClick={() => open(a)}>
                   ${a.symbol}
@@ -579,23 +581,26 @@ function App() {
         </section>
       )}
       {home && <>
+        <Lab {...{verify,nav}}/>
         <Demo {...{verify,nav}}/>
         <Radar {...{ db, busy, refresh, errors, open, Avatar }}>
           <Coverage {...{db,errors,get,nav}}/>
         </Radar>
         <button className="mr-gateway" onClick={()=>nav('发现')}>
-          <Compass size={24}/><b>MemeRadar</b><span>筛选新池、追踪资金异动，最多对比 3 个项目</span>
-          <strong>打开雷达 <ArrowRight size={17}/></strong>
+          <Compass size={24}/><b>MemeRadar</b><span>{L("筛选新池、追踪资金异动，最多对比 3 个项目","Explore pools, track flows and compare up to 3 projects")}</span>
+          <strong>{L("打开雷达 ","Open radar ")}<ArrowRight size={17}/></strong>
         </button>
         <BoardMenu nav={nav}/>
       </>}
+      {page==='验证实验室'&&<><Lab full {...{verify,nav}}/><Demo {...{verify,nav}}/></>}
+      {page==='公开凭证'&&<Shared key={routeKey} verify={verify}/>}
       {page==='存证库' && <>
-        <div className="library-head"><VerifyButton verify={verify}/><button onClick={()=>nav('数据覆盖率')}>数据覆盖率 <ArrowRight size={16}/></button></div>
+        <div className="library-head"><VerifyButton verify={verify}/><button onClick={()=>nav('数据覆盖率')}>{L("数据覆盖率 ","Coverage ")}<ArrowRight size={16}/></button></div>
         <Stats {...{ verify, copy, Avatar, usd }} />
       </>}
       {page==='数据覆盖率' && <>
-        <div className="library-head"><button onClick={()=>nav('首页')}>← 返回首页</button><button onClick={()=>nav('存证库')}>存证库 <ArrowRight size={16}/></button></div>
-        <PlatformStats/>
+        <div className="library-head"><button onClick={()=>nav('首页')}>{L("← 返回首页","← Home")}</button><button onClick={()=>nav('存证库')}>{L("存证库 ","Proofs ")}<ArrowRight size={16}/></button></div>
+        <Transparency/><PlatformStats/>
         <RadarPanel get={get}/>
       </>}
       {page==='榜单' && <>
@@ -607,8 +612,8 @@ function App() {
       {['我的关注','搜索结果','发现','CTO Watch','MemeLeague'].includes(page) && <>
       <div className={'row title'+(page==='发现'?' mr-heading':'')}>
         {page === 'MemeLeague' ? <Trophy /> : page === 'CTO Watch' ? <Users /> : <Compass />}
-        <h2>{page === '发现' ? 'MemeRadar' : page}</h2>
-        <button aria-label="刷新数据" onClick={refresh} disabled={busy}>
+        <h2>{page === '发现' ? 'MemeRadar' : tr(page)}</h2>
+        <button aria-label={L("刷新数据","Refresh")} onClick={refresh} disabled={busy}>
           <RefreshCw size={17} className={busy ? 'spin' : ''} />
         </button>
       </div>
@@ -629,16 +634,14 @@ function App() {
                 pump: 'Pump.fun',
                 cto: 'DEX Screener',
               }[k]
-            }{' '}
-            暂不可用，已有内容可能过期。
-          </p>
+            }{' '}{L("暂不可用，已有内容可能过期。"," unavailable. Cached content may be outdated.")}</p>
         ))}
       {page === 'CTO Watch' && (
         <p>DEX Screener 收录的 Solana 社区接管申领。申领本身不能证明链上权限已经移交。</p>
       )}
       {page === 'MemeLeague' ? (
         wallet === undefined ? (
-          <p>正在读取登录状态…</p>
+          <p>{L("正在读取登录状态…","Checking session…")}</p>
         ) : (
           <League
             key={wallet || 'guest'}
@@ -686,7 +689,7 @@ function App() {
         <Explore verify={verify}/>
       </>}
       </>}
-      <footer>memeproof.fun　·　每分钟尝试刷新　·　历史履约无法保证投资安全</footer>
+      <footer><div className="v7-footer"><a href="/#lab">Quantum Proof Lab</a><a href="/#stats">{L('透明度看板','Transparency')}</a><a href="/#league">Quantum Passport</a><a href="https://github.com/stong123456/memeproof" target="_blank" rel="noreferrer">GitHub ↗</a></div>{L('每分钟尝试刷新 · 历史履约无法保证投资安全','Updates every minute · Past delivery does not guarantee investment safety')}</footer>
       </div>
       {verifying && <Verifier initial={verifying === true ? null : verifying} close={() => {
         if(location.hash==='#verify'||new URLSearchParams(location.search).has('tx')) history.replaceState(null,'','/')
@@ -694,7 +697,7 @@ function App() {
       }} />}
       {p && (
         <div className={p.archive ? "shade" : "mp-detail"} onMouseDown={(e) => p.archive && e.target === e.currentTarget && open(null)}>
-          {!p.archive && <div className="row trail"><button onClick={()=>open(null)}>← 返回列表</button><b>{p.id.startsWith('0x')?'X Layer · 196':'Solana'} / 代币档案</b><button onClick={()=>copy(location.origin+tokenPath(p.id))}>分享档案 <Share2 size={15}/></button></div>}
+          {!p.archive && <div className="row trail"><button onClick={()=>open(null)}>{L("← 返回列表","← Back")}</button><b>{p.id.startsWith('0x')?'X Layer · 196':'Solana'}{L(" / 代币档案"," / Token profile")}</b><button onClick={()=>copy(location.origin+tokenPath(p.id))}>{L("分享档案 ","Share ")}<Share2 size={15}/></button></div>}
           <article key={p.id} ref={quoteRef} role={p.archive?'dialog':'main'} aria-modal={p.archive || undefined}>
             <div className="row">
               <Avatar key={p.id} p={p} />
@@ -716,26 +719,25 @@ function App() {
                   <Copy size={16} />
                 </button>
                 <div className="mp-columns"><ChartPanel key={p.id} id={p.id}/><MarketPanel key={'market'+p.id} p={p} usd={usd} /></div>
+                {evidence?.id===p.id&&evidence.receipt&&<TimeMachine key={p.id} s={evidence.s} file={evidence.receipt} versions={evidence.versions} verify={verify}/>}
                 <Reputation proof={facts?.id===p.id?facts.value:null} id={p.id} quote={quote} claims={evidence?.id===p.id?evidence.claims:[]}/>
                 {p.claim && <p>社区申领时间 {time(p.claim)} · 权限移交待核实</p>}
                 {p.description && (
                   <>
-                    <b>来源简介 · 未核实</b>
+                    <b>{L("来源简介 · 未核实","Unverified description")}</b>
                     <p>{p.description}</p>
                   </>
                 )}
                 {p.complete != null && (
-                  <p>
-                    联合曲线 {p.complete ? '已完成' : '尚未完成'} · 最近交易 {time(p.time)}
+                  <p>{L("联合曲线 ","Bonding curve ")}{p.complete ? L("已完成","Complete") : L("尚未完成","Incomplete")} · 最近交易 {time(p.time)}
                   </p>
                 )}
-                {p.creator && <p>创建者　{p.creator}</p>}
+                {p.creator && <p>{L("创建者　","Creator　")}{p.creator}</p>}
                 <div className="links">
                   <Chart p={p} detail />
                   {p.id.startsWith('0x') && <Ecosystem />}
                   {p.url !== 'https://pump.fun/coin/' + p.id && projectLink(p.url) && (
-                    <a target="_blank" rel="noreferrer" href={p.url}>
-                      查看来源 <ExternalLink size={15} />
+                    <a target="_blank" rel="noreferrer" href={p.url}>{L("查看来源 ","Source ")}<ExternalLink size={15} />
                     </a>
                   )}
                   {p.tx && (
@@ -744,16 +746,14 @@ function App() {
                     </a>
                   )}
                   <button onClick={() => copy(location.origin + tokenPath(p.id))}>
-                    <Share2 size={16} />
-                    复制分享
-                  </button>
+                    <Share2 size={16} />{L("复制分享","Copy link")}</button>
                 </div>
                 {(p.chain === 'Pump.fun' || p.url === 'https://pump.fun/coin/' + p.id) && (
                   <PumpGuide key={'PumpGuide:'+p.id} />
                 )}
                 {p.id.startsWith('0x')&&<Funds key={'funds:'+p.id} id={p.id} get={get} verify={verify}/>}
                   {p.id.startsWith('0x')&&<WalletNetwork key={'network:'+p.id} id={p.id} get={get} verify={verify}/>}
-                  <h3>承诺追踪</h3>
+                  <h3>{L("承诺追踪","Claim history")}</h3>
                 {p.id.startsWith('0x') ? (
                   <><LayerClaims key={'LayerClaims:'+p.id} id={p.id} verify={verify} onEvidence={setEvidence}/><TxReview key={'tx:'+p.id} id={p.id}/></>
                 ) : (
@@ -766,14 +766,14 @@ function App() {
                 ) : (
                   null
                 )}
-                <h3>个人记录</h3>
+                <h3>{L("个人记录","Notes")}</h3>
                 {banner}
                 {notes
                   .filter((n) => n.id === p.id)
                   .map((n) => (
                     <div className="note" key={n.at}>
                       <b>{n.text}</b>
-                      <p>截止 {n.date} · 个人记录，待核实</p>
+                      <p>{L("截止 ","Deadline ")}{n.date} · 个人记录，待核实</p>
                       <a href={safe(n.url) ? n.url : undefined} target="_blank" rel="noreferrer">
                         原文 ↗
                       </a>
@@ -792,13 +792,11 @@ function App() {
                     say(wallet ? '个人记录已同步' : '已存到本机')
                   }}
                 >
-                  <input name="text" required placeholder="承诺原文" maxLength="300" />
+                  <input name="text" required placeholder={L("承诺原文","Original claim")} maxLength="300" />
                   <input type="url" required name="url" maxLength="2048" placeholder="https:// 声明来源" />
                   <input type="date" required name="date" aria-label="截止日期" />
                   <button className="black">
-                    <BookmarkPlus size={17} />
-                    记录承诺
-                  </button>
+                    <BookmarkPlus size={17} />{L("记录承诺","Save")}</button>
                 </form>
               </>
             )}
@@ -838,11 +836,11 @@ function LayerClaims({id,verify,onEvidence}){
   onEvidence(null)
   const load=async()=>{
     try{
-      const receipt=await get('layer?q='+id)
+      const {receipt,versions}=await get('story?q='+id)
       const {snapshot:s,fingerprint}=inspectReceipt(receipt)
-      checkFingerprint(fingerprint,import.meta.env.VITE_MEMEPROOF_TRUSTED_FINGERPRINT || (location.hostname==='memeproof.fun'?'0x1717cb40ad17c5243d66c37a9ccf2f11198500a50d5f07c59df4d19ccd7594a9':''))
+      checkFingerprint(fingerprint,productionPin)
       if(s.kind!=='statement'||s.chain!==196||s.token!==id.toLowerCase()||!Array.isArray(s.claims))throw Error()
-      if(!stopped){set({s,receipt});onEvidence({id,claims:s.claims})}
+      if(!stopped){set({s,receipt});onEvidence({id,claims:s.claims,s,receipt,versions})}
     }catch{if(!stopped){set(false);onEvidence(null)}}
   }
   load()
@@ -852,7 +850,7 @@ function LayerClaims({id,verify,onEvidence}){
  if(!value)return <p>{value===null?'正在比对 X Layer 合约与公开声明…':'暂时无法核实声明签名或地址，不计入评分。'}</p>
  const {s,receipt}=value
  return <div className="audit">
- <div className="row"><b>X Layer · 公开声明</b><button onClick={()=>verify(receipt)}>查看签名凭证</button></div>
+ <div className="row"><b>X Layer · 公开声明</b><button onClick={()=>verify(receipt)}>{L("查看签名凭证","View proof")}</button></div>
  <p>{time(s.checked)} · ML-DSA-65 本地验签通过</p>
  <a href={s.source} target="_blank" rel="noreferrer">OKX 合约资料 ↗</a>{' '}
  {safe(s.twitter)&&<a target="_blank" rel="noreferrer" href={s.twitter}>关联 X ↗</a>}
@@ -866,7 +864,7 @@ function LayerClaims({id,verify,onEvidence}){
  {s.records?.map(r=><TxFacts key={r.txid} row={r}/>)}
  {s.state?<p>主网 #{s.state.height} · 供应量 {s.state.supply??'未知'} · owner() {s.state.owner??'未返回'} · paused() {s.state.resume==null?'未知':String(s.state.resume)}</p>:<p>合约读取暂缺，本轮不推断履约。</p>}
  {!s.claims.some(c=>!c.mechanism)&&<p>当前资料中未识别到支持核验的承诺。关注后可接收新增声明提醒。</p>}
- {s.claims.map((c,i)=><div className="finding" key={i}><b>{c.kind}</b> <mark>{c.status}</mark><blockquote>{c.quote}</blockquote><p>{c.reason}</p>{c.launch&&<a target="_blank" rel="noreferrer" href={"https://www.oklink.com/x-layer/tx/"+c.launch}>发行交易 ↗ </a>}{c.feeTx&&<a target="_blank" rel="noreferrer" href={"https://www.oklink.com/x-layer/tx/"+c.feeTx}>费用领取 ↗ </a>}{c.sourceTx&&<a target="_blank" rel="noreferrer" href={"https://www.oklink.com/x-layer/tx/"+c.sourceTx}>查看早期分配交易 ↗ </a>}{c.txid&&!c.mechanism&&<a href={'https://www.oklink.com/x-layer/tx/'+c.txid} target="_blank" rel="noreferrer">核对交易 ↗</a>}{c.deadline&&<p>截止 {time(c.deadline)}</p>}<a href={c.source} target="_blank" rel="noreferrer">{c.mechanism?"查看链上来源":"核对原文"} ↗</a></div>)}
+ {s.claims.map((c,i)=><div className="finding" key={i}><b>{tr(c.kind)}</b> <mark>{tr(c.status)}</mark><blockquote>{c.quote}</blockquote><p>{c.reason}</p>{c.launch&&<a target="_blank" rel="noreferrer" href={"https://www.oklink.com/x-layer/tx/"+c.launch}>发行交易 ↗ </a>}{c.feeTx&&<a target="_blank" rel="noreferrer" href={"https://www.oklink.com/x-layer/tx/"+c.feeTx}>费用领取 ↗ </a>}{c.sourceTx&&<a target="_blank" rel="noreferrer" href={"https://www.oklink.com/x-layer/tx/"+c.sourceTx}>查看早期分配交易 ↗ </a>}{c.txid&&!c.mechanism&&<a href={'https://www.oklink.com/x-layer/tx/'+c.txid} target="_blank" rel="noreferrer">核对交易 ↗</a>}{c.deadline&&<p>{L("截止 ","Deadline ")}{time(c.deadline)}</p>}<a href={c.source} target="_blank" rel="noreferrer">{c.mechanism?"查看链上来源":"核对原文"} ↗</a></div>)}
  </div>
 }
 function TxFacts({row}){

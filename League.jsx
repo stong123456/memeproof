@@ -1,3 +1,5 @@
+import { tr } from './locale.js'
+import { L } from './locale.js'
 import { loadText } from './storage.js'
 import React, { useEffect, useRef, useState } from 'react'
 import {
@@ -26,7 +28,7 @@ const usd = (value) =>
 const ticker = (symbol) => String(symbol || '—').replace(/^\$+/, '')
 const short = (mint) => mint.slice(0, 5) + '…' + mint.slice(-5)
 const time = (t) => new Date(t).toLocaleString('zh-CN', { hour12: false })
-const answer = (choice) => (choice ? '能完成' : '不能完成')
+const answer = (choice) => (choice ? L('能完成', 'Yes') : L('不能完成', 'No'))
 
 function identity() {
   let key = localStorage.getItem('mp:player')
@@ -63,7 +65,7 @@ function HunterPassport({ rows }) {
         </div>
         <div>
           <small>PROOF PASSPORT</small>
-          <h2>战绩护照</h2>
+          <h2>{L('战绩护照', 'Passport')}</h2>
         </div>
       </div>
       <div className="metrics">
@@ -73,9 +75,9 @@ function HunterPassport({ rows }) {
           [stats.streak, '连续命中'],
           [stats.pending, '待结算'],
         ].map(([value, label]) => (
-          <div key={label}>
+          <div key={tr(label)}>
             <strong>{rows === null ? '—' : value}</strong>
-            <small>{label}</small>
+            <small>{tr(label)}</small>
           </div>
         ))}
       </div>
@@ -97,15 +99,22 @@ function Result({ row, reason, open, inspect, busy }) {
           <ArrowUpRight size={17} />
         </button>
         <b className={'outcome ' + (result?.status || '')}>
-          {result ? decisions[result.status] : pending ? '进行中' : '等待采样'}
+          {result ? decisions[result.status] : pending ? L('进行中', 'Open') : L('等待采样', 'Pending')}
         </b>
       </div>
       <p>
-        {short(mint)} · {time(checked)} 提交
+        {short(mint)} · {time(checked)}
+        {L(' 提交', ' Submit')}
       </p>
-      <b>我的判断 · {answer(choice)}</b>
+      <b>
+        {L('我的判断 · ', 'My picks · ')}
+        {answer(choice)}
+      </b>
       {reason && <blockquote>{reason}</blockquote>}
-      <p>截止 {time(deadline)}</p>
+      <p>
+        {L('截止 ', 'Deadline ')}
+        {time(deadline)}
+      </p>
       {result && (
         <p>
           {result.status === 'unknown'
@@ -118,16 +127,16 @@ function Result({ row, reason, open, inspect, busy }) {
       <div className="links">
         <button disabled={busy} onClick={() => inspect(mint, 'pick')}>
           <ShieldCheck size={16} />
-          判断凭证
+          {L('判断凭证', 'Pick proof')}
         </button>
         {result && (
           <button disabled={busy} onClick={() => inspect(mint, 'result')}>
             <Medal size={16} />
-            结算凭证
+            {L('结算凭证', 'Result proof')}
           </button>
         )}
         <a href={'https://solscan.io/account/' + row.start.address} target="_blank" rel="noreferrer">
-          曲线账户 ↗
+          {L('曲线账户 ↗', 'Curve ↗')}
         </a>
       </div>
     </article>
@@ -222,7 +231,7 @@ export default function League({ wallet, pump, open, verify, Avatar, legacy, ref
         <nav>
           {['挑战广场', '我的判断'].map((t) => (
             <button
-              key={t}
+              key={tr(t)}
               disabled={busy}
               className={t === tab ? 'active' : ''}
               onClick={() => {
@@ -231,23 +240,28 @@ export default function League({ wallet, pump, open, verify, Avatar, legacy, ref
                 if (history) fail('')
               }}
             >
-              {t} {t === '我的判断' ? history?.length : projects.length}
+              {tr(t)} {t === '我的判断' ? history?.length : projects.length}
             </button>
           ))}
         </nav>
         <span>
-          <Timer size={16} />1 小时挑战 · 免费参与
+          <Timer size={16} />
+          {L('1 小时挑战 · 免费参与', '1h challenge · Free')}
         </span>
       </div>
       <details className="rules">
-        <summary>如何结算？</summary>
+        <summary>{L('如何结算？', 'How does scoring work?')}</summary>
         <p>
-          数据来自 Pump.fun 在播列表，行情仅供参考。每个浏览器对每个项目可提交一次。提交前核对 Solana
-          已最终确认的 Pump.fun
-          曲线账户，服务运行时每分钟尝试采样。截止前确认完成，判「能完成」。到期时或之后仍未完成，判「不能完成」。若仅在截止后看到完成，则不计分。数据缺失时等待复查。
+          {L(
+            '数据来自 Pump.fun 在播列表，行情仅供参考。每个浏览器对每个项目可提交一次。提交前核对 Solana 已最终确认的 Pump.fun 曲线账户，服务运行时每分钟尝试采样。截止前确认完成，判「能完成」。到期时或之后仍未完成，判「不能完成」。若仅在截止后看到完成，则不计分。数据缺失时等待复查。',
+            'One pick per token. We sample finalized Solana curve accounts about once per minute. Completion seen by the deadline counts as yes. Incomplete at or after it counts as no. Late-only confirmation is unscored.',
+          )}
         </p>
         <p>
-          按提交顺序统计已结算判断，跳过待结算和证据不足的记录。判断与服务器签名保存在服务端，登录后理由和战绩随钱包同步。游客理由只存本机，清除站点数据会丢失游客身份。请下载凭证留存。
+          {L(
+            '按提交顺序统计已结算判断，跳过待结算和证据不足的记录。判断与服务器签名保存在服务端，登录后理由和战绩随钱包同步。游客理由只存本机，清除站点数据会丢失游客身份。请下载凭证留存。',
+            'Only settled picks count. Wallet reasons and picks sync. Guest reasons stay local. Download your receipts.',
+          )}
         </p>
       </details>
       <PumpGuide />
@@ -266,7 +280,11 @@ export default function League({ wallet, pump, open, verify, Avatar, legacy, ref
             <h3>{prompt}</h3>
           </div>
           {!projects.length && (
-            <p>{refreshing ? '正在同步在播项目…' : '当前没有未参与的挑战，请稍后刷新。'}</p>
+            <p>
+              {refreshing
+                ? L('正在同步在播项目…', 'Syncing live tokens…')
+                : L('当前没有未参与的挑战，请稍后刷新。', 'No available challenges. Try again later.')}
+            </p>
           )}
           <div className="grid">
             {projects.slice(0, limit).map((p) => {
@@ -283,10 +301,12 @@ export default function League({ wallet, pump, open, verify, Avatar, legacy, ref
                   </button>
                   <div className="play-market">
                     <div>
-                      市值<b>{usd(p.cap)}</b>
+                      {L('市值', 'MCap')}
+                      <b>{usd(p.cap)}</b>
                     </div>
                     <div>
-                      1h 成交额<b>{usd(p.volume1h)}</b>
+                      {L('1h 成交额', '1h vol.')}
+                      <b>{usd(p.volume1h)}</b>
                     </div>
                   </div>
                   <div className="choices">
@@ -309,10 +329,14 @@ export default function League({ wallet, pump, open, verify, Avatar, legacy, ref
                         value={reason}
                         disabled={busy}
                         onChange={(e) => write(e.target.value)}
-                        placeholder={wallet ? '写下理由（选填，随钱包同步）' : '写下理由（选填，仅存本机）'}
-                        aria-label="判断理由"
+                        placeholder={
+                          wallet
+                            ? L('写下理由（选填，随钱包同步）', 'Optional reason, synced')
+                            : L('写下理由（选填，仅存本机）', 'Optional reason, local only')
+                        }
+                        aria-label={L('判断理由', 'Reason')}
                       />
-                      <small>提交后无法修改 · 按当前身份记录</small>
+                      <small>{L('提交后无法修改 · 按当前身份记录', 'Final once submitted')}</small>
                       {error && <p role="alert">{error}</p>}
                       <div className="row">
                         <button
@@ -323,17 +347,18 @@ export default function League({ wallet, pump, open, verify, Avatar, legacy, ref
                             fail('')
                           }}
                         >
-                          取消
+                          {L('取消', 'Cancel')}
                         </button>
                         <button className="black" disabled={busy}>
                           {busy ? (
                             <>
                               <LoaderCircle size={16} className="spin" />
-                              核对中
+                              {L('核对中', 'Checking')}
                             </>
                           ) : (
                             <>
-                              锁定判断 <ArrowRight size={16} />
+                              {L('锁定判断 ', 'Lock pick ')}
+                              <ArrowRight size={16} />
                             </>
                           )}
                         </button>
@@ -346,13 +371,16 @@ export default function League({ wallet, pump, open, verify, Avatar, legacy, ref
           </div>
           {projects.length > limit && (
             <button className="load-games" onClick={() => more(limit + 9)}>
-              更多挑战 <ChevronDown size={18} />
+              {L('更多挑战 ', 'More challenges ')}
+              <ChevronDown size={18} />
             </button>
           )}
         </>
       ) : (
         <>
-          {history?.length === 0 && <p>还没有新判断。去挑战广场选择一个项目吧。</p>}
+          {history?.length === 0 && (
+            <p>{L('还没有新判断。去挑战广场选择一个项目吧。', 'No picks yet. Choose a challenge.')}</p>
+          )}
           <div className="grid">
             {history?.map((row) => (
               <Result
@@ -367,7 +395,9 @@ export default function League({ wallet, pump, open, verify, Avatar, legacy, ref
           </div>
           {!!old.length && (
             <details className="rules">
-              <summary>早期本机投票 · {old.length} 条，不计分</summary>
+              <summary>
+                {L('早期本机投票 ·', 'Earlier local picks ·')} {old.length} {L('条，不计分', 'unscored')}
+              </summary>
               {old.map(([mint, value]) => (
                 <p key={mint}>
                   {mint} · {value}

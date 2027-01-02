@@ -1,6 +1,8 @@
 export const boards = { activity: '开发者资金异动', buybacks: '回购销毁', heat: '项目热度' }
 export const paths = {
   首页: '',
+  验证实验室: 'lab',
+  公开凭证: 'proof',
   存证库: 'mainnet',
   榜单: 'activity',
   发现: 'radar',

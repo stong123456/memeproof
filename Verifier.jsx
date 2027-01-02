@@ -1,3 +1,5 @@
+import { L } from './locale.js'
+import { issuer } from './specimens.js'
 import { PublicProof, ShareProof } from './PublicProof.jsx'
 import { decisions } from './passport.js'
 import React, { useRef, useState } from 'react'
@@ -34,7 +36,9 @@ function Result({ file, receipt, snapshot, fingerprint }) {
     if (error || result) outcome.current?.scrollIntoView({ block: 'nearest' })
   }, [result, error])
   const [expanded, expand] = useState(false)
-  const trusted = import.meta.env.VITE_MEMEPROOF_TRUSTED_FINGERPRINT
+  const trusted =
+    import.meta.env.VITE_MEMEPROOF_TRUSTED_FINGERPRINT ||
+    (location.hostname === 'memeproof.fun' ? issuer : '')
   const mint = typeof snapshot.mint === 'string' && sol.test(snapshot.mint) && snapshot.mint
   const claims = Array.isArray(snapshot.claims) ? snapshot.claims.slice(0, 15) : []
   async function recheck(e) {
@@ -65,22 +69,25 @@ function Result({ file, receipt, snapshot, fingerprint }) {
       <div className="verified">
         <b>
           <CheckCircle2 size={19} />
-          本地验签通过
+          {L('本地验签通过', 'Verified locally')}
         </b>
-        <p>{file} · SHA-256 摘要与 ML-DSA-65 签名一致</p>
+        <p>
+          {file}
+          {L(' · SHA-256 摘要与 ML-DSA-65 签名一致', ' · SHA-256 and ML-DSA-65 match')}
+        </p>
         <button onClick={() => download(receipt)}>
           <Download size={16} />
-          下载凭证
+          {L('下载凭证', 'Download proof')}
         </button>
       </div>
       <p>
         {!trusted
-          ? '未预设签名公钥，请通过独立渠道核对指纹。'
+          ? L('未预设签名公钥，请通过独立渠道核对指纹。', 'No pinned key. Check the signer independently.')
           : trusted.toLowerCase() === fingerprint
-            ? '公钥符合本站预设指纹。'
-            : '公钥与本站预设指纹不一致，签名者未确认。'}
+            ? L('公钥符合本站预设指纹。', 'Matches the pinned key.')
+            : L('公钥与本站预设指纹不一致，签名者未确认。', 'Different key. Signer not confirmed.')}
       </p>
-      <h3>签名覆盖的内容</h3>
+      <h3>{L('签名覆盖的内容', 'Signed content')}</h3>
       {mint && (
         <a href={'https://pump.fun/coin/' + mint} target="_blank" rel="noreferrer">
           {mint}
@@ -88,12 +95,34 @@ function Result({ file, receipt, snapshot, fingerprint }) {
         </a>
       )}
       {Number.isSafeInteger(snapshot.checked) && (
-        <p>记录时间（签名者提供） · {new Date(snapshot.checked).toLocaleString('zh-CN')}</p>
+        <p>
+          {L('记录时间（签名者提供） · ', 'Signer timestamp · ')}
+          {new Date(snapshot.checked).toLocaleString('zh-CN')}
+        </p>
+      )}
+      {snapshot.section === 'profile-version' && typeof snapshot.description === 'string' && (
+        <div className="finding">
+          <b>
+            {L('简介版本', 'Profile version')} {String(snapshot.version)}
+          </b>
+          <blockquote>{snapshot.description || L('空简介', 'Empty profile')}</blockquote>
+          {typeof snapshot.previous === 'string' && (
+            <p>
+              {L('前一版摘要', 'Previous digest')} <code>{snapshot.previous}</code>
+            </p>
+          )}
+        </div>
       )}
       {['league-pick', 'league-result'].includes(snapshot.kind) && typeof snapshot.choice === 'boolean' && (
         <div className="finding">
-          <b>联合曲线 1 小时挑战 · {snapshot.choice ? '能完成' : '不能完成'}</b>
-          <p>截止 {new Date(snapshot.deadline).toLocaleString('zh-CN')}</p>
+          <b>
+            {L('联合曲线 1 小时挑战 · ', '1h curve challenge · ')}
+            {snapshot.choice ? L('能完成', 'Yes') : L('不能完成', 'No')}
+          </b>
+          <p>
+            {L('截止 ', 'Deadline ')}
+            {new Date(snapshot.deadline).toLocaleString('zh-CN')}
+          </p>
           {snapshot.kind === 'league-result' && (
             <>
               <b>结算 · {Object.hasOwn(decisions, snapshot.status) ? decisions[snapshot.status] : '未知'}</b>
@@ -105,9 +134,9 @@ function Result({ file, receipt, snapshot, fingerprint }) {
             (s, i) =>
               Number.isSafeInteger(s?.slot) && (
                 <p key={i}>
-                  {i ? '结算' : '提交'}采样 ·{' '}
-                  {s.complete === true ? '已完成' : s.complete === false ? '未完成' : '未确认'} ·{' '}
-                  {new Date(s.time).toLocaleString('zh-CN')}
+                  {i ? '结算' : L('提交', 'Submit')}采样 ·{' '}
+                  {s.complete === true ? L('已完成', 'Complete') : s.complete === false ? '未完成' : '未确认'}{' '}
+                  · {new Date(s.time).toLocaleString('zh-CN')}
                   <a href={'https://solscan.io/block/' + s.slot} target="_blank" rel="noreferrer">
                     Solana Slot {s.slot} ↗
                   </a>
@@ -142,21 +171,31 @@ function Result({ file, receipt, snapshot, fingerprint }) {
         </details>
       )}
       <details onToggle={(e) => expand(e.currentTarget.open)}>
-        <summary>查看摘要、公钥指纹与完整快照</summary>
-        <p>内容摘要 · SHA-256</p>
+        <summary>{L('查看摘要、公钥指纹与完整快照', 'Digest, key and snapshot')}</summary>
+        <p>{L('内容摘要 · SHA-256', 'Content digest · SHA-256')}</p>
         <code>{receipt.digest}</code>
-        <p>公钥指纹 · SHA-256</p>
+        <p>{L('公钥指纹 · SHA-256', 'Key fingerprint · SHA-256')}</p>
         <code>{fingerprint}</code>
         <pre>{expanded && receipt.payload}</pre>
       </details>
-      <p>仅证明内容与文件内公钥的签名一致。签名者身份、声明真实性和履约状态需另行核实。</p>
+      <p>
+        {L(
+          '仅证明内容与文件内公钥的签名一致。签名者身份、声明真实性和履约状态需另行核实。',
+          'Check signer identity and delivery separately. A signature alone cannot establish truth.',
+        )}
+      </p>
       <div className="chain-check">
-        <b>X Layer 主网复验</b>
-        <p>仅发送公钥、签名、摘要及可选交易哈希。只读查询，无需钱包或 Gas。</p>
+        <b>{L('X Layer 主网复验', 'X Layer verification')}</b>
+        <p>
+          {L(
+            '仅发送公钥、签名、摘要及可选交易哈希。只读查询，无需钱包或 Gas。',
+            'Only the public key, signature, digest and optional transaction hash are sent. No wallet or gas.',
+          )}
+        </p>
         <form onSubmit={recheck}>
           <input
-            aria-label="部署交易哈希"
-            placeholder="可选 · 输入 0x 部署交易哈希核对永久存证"
+            aria-label={L('部署交易哈希', 'Deployment hash')}
+            placeholder={L('可选 · 输入 0x 部署交易哈希核对永久存证', 'Optional deployment hash')}
             pattern="0x[a-fA-F0-9]{64}"
             maxLength={66}
             value={tx}
@@ -169,36 +208,46 @@ function Result({ file, receipt, snapshot, fingerprint }) {
           />
           <button className="black" disabled={busy}>
             {busy ? <LoaderCircle className="spin" /> : <ShieldCheck size={18} />}
-            {busy ? '主网复验中…' : tx ? '复验签名并核对存证' : '在 X Layer 主网复验'}
+            {busy
+              ? L('主网复验中…', 'Checking…')
+              : tx
+                ? L('复验签名并核对存证', 'Check proof & deployment')
+                : L('在 X Layer 主网复验', 'Check on X Layer')}
           </button>
         </form>
         <div ref={outcome}>
-          {error && <p role="alert">主网核对未完成 · {error}</p>}
+          {error && (
+            <p role="alert">
+              {L('主网核对未完成 · ', 'Not verified · ')}
+              {error}
+            </p>
+          )}
           {result && (
             <div className="verified" role="status">
               <b>
                 <CheckCircle2 size={18} />
-                主网只读验签通过
+                {L('主网只读验签通过', 'Mainnet signature verified')}
               </b>
               <a href={blockLink(result.height)} target="_blank" rel="noreferrer">
                 X Layer · #{result.height}
                 <ArrowUpRight size={16} />
               </a>
-              {result.anchor?.addr && <ShareProof txid={result.anchor.txid}/>}
+              {result.anchor?.addr && <ShareProof txid={result.anchor.txid} />}
               {result.anchor?.addr ? (
                 <a
                   href={'https://www.oklink.com/x-layer/tx/' + result.anchor.txid}
                   target="_blank"
                   rel="noreferrer"
                 >
-                  存证合约已匹配 · {result.anchor.addr}
+                  {L('存证合约已匹配 · ', 'Deployment confirmed · ')}
+                  {result.anchor.addr}
                   <ArrowUpRight size={16} />
                 </a>
               ) : (
                 <p>
                   {result.anchor?.pending
-                    ? '未找到部署回执，请稍后复查。'
-                    : '未提供交易哈希，未核对永久存证。'}
+                    ? L('未找到部署回执，请稍后复查。', 'Receipt unavailable. Retry later.')
+                    : L('未提供交易哈希，未核对永久存证。', 'No transaction hash. Deployment not checked.')}
                 </p>
               )}
             </div>
@@ -265,13 +314,18 @@ export default function Verifier({ initial, close }) {
       <div>
         <div className="row">
           <ShieldCheck size={28} />
-          <h2 id="v-title">验证凭证</h2>
-          <button aria-label="关闭验证" onClick={close}>
+          <h2 id="v-title">{L('验证凭证', 'Verify')}</h2>
+          <button aria-label={L('关闭验证', 'Close')} onClick={close}>
             <X />
           </button>
         </div>
-        {!initial && <PublicProof receipt={data?.receipt} record={record} setRecord={setRecord}/>}
-        <p>凭证内容仅在本机解析。文件自带的区块信息不作为验证依据。</p>
+        {!initial && <PublicProof receipt={data?.receipt} record={record} setRecord={setRecord} />}
+        <p>
+          {L(
+            '凭证内容仅在本机解析。文件自带的区块信息不作为验证依据。',
+            'Files are parsed locally. Embedded block numbers are not trusted.',
+          )}
+        </p>
         <input
           ref={input}
           type="file"
@@ -292,16 +346,22 @@ export default function Verifier({ initial, close }) {
           }}
         >
           <FileUp size={22} />
-          {loading ? '正在读取…' : '选择或拖入 JSON 凭证'} <span>≤ 2 MiB</span>
+          {loading
+            ? L('正在读取…', 'Reading…')
+            : L('选择或拖入 JSON 凭证', 'Choose or drop a JSON file')}{' '}
+          <span>≤ 2 MiB</span>
         </button>
         {!initial && (
           <button className="sample" onClick={() => inspect()}>
-            试用真实样例 · $TESTNET <ArrowUpRight size={15} />
+            {L('试用真实样例 · $TESTNET ', 'Open sample · $TESTNET ')}
+            <ArrowUpRight size={15} />
           </button>
         )}
         {error && (
           <p role="alert">
-            <CircleAlert size={16} /> 验证失败 · {error}
+            <CircleAlert size={16} />
+            {L(' 验证失败 · ', ' Verification failed · ')}
+            {error}
           </p>
         )}
         {data && <Result key={serial.current} {...data} />}

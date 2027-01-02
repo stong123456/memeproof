@@ -1,3 +1,5 @@
+import { tr } from './locale.js'
+import { L } from './locale.js'
 import React, { useEffect, useState } from 'react'
 import {
   ArrowRight,
@@ -56,21 +58,29 @@ function CheckSample({ item, verify }) {
     <>
       <button className="demo-check black" onClick={run} disabled={busy}>
         {busy ? <LoaderCircle className="spin" size={18} /> : <ScanLine size={18} />}
-        {busy ? '复验中…' : result?.height ? '重新复验' : '主网复验'}
+        {busy
+          ? L('复验中…', 'Verifying…')
+          : result?.height
+            ? L('重新复验', 'Recheck')
+            : L('主网复验', 'Verify on mainnet')}
       </button>
       {result && (
         <div className="demo-result" role="status">
           {result.error ? (
-            <span>未能确认存证，请检查网络后重试。</span>
+            <span>
+              {L('未能确认存证，请检查网络后重试。', 'Could not verify. Check your network and retry.')}
+            </span>
           ) : (
             <>
               <strong>
                 <CheckCircle2 size={17} />
-                签名与合约匹配 · 复验区块 #{result.height}
+                {L('签名与合约匹配 · 复验区块 #', 'Signature and contract match · block #')}
+                {result.height}
               </strong>
-              <button onClick={() => verify(result.receipt)}>查看原件</button>
+              <button onClick={() => verify(result.receipt)}>{L('查看原件', 'Open original')}</button>
               <a href={'https://www.oklink.com/x-layer/tx/' + item.txid} target="_blank" rel="noreferrer">
-                部署交易 <ArrowUpRight size={15} />
+                {L('部署交易 ', 'Deployment ')}
+                <ArrowUpRight size={15} />
               </a>
               <ShareProof txid={item.txid} />
             </>
@@ -90,11 +100,11 @@ export function Demo({ verify, nav }) {
           <ShieldCheck size={30} strokeWidth={2.3} />
         </div>
         <div>
-          <h2>X Layer 抗量子存证</h2>
-          <small>ML-DSA-65 签名 · 免钱包 · 零 Gas 复验</small>
+          <h2>{L('X Layer 抗量子存证', 'X Layer proofs')}</h2>
+          <small>{L('ML-DSA-65 签名 · 免钱包 · 零 Gas 复验', 'ML-DSA-65 · No wallet or gas needed')}</small>
         </div>
       </div>
-      <div className="demo-picks" role="group" aria-label="选择主网凭证">
+      <div className="demo-picks" role="group" aria-label={L('选择主网凭证', 'Select a proof')}>
         {specimens.map((item) => (
           <button key={item.digest} aria-pressed={item === selected} onClick={() => pick(item)}>
             <i />
@@ -104,7 +114,8 @@ export function Demo({ verify, nav }) {
       </div>
       <CheckSample key={selected.digest} item={selected} verify={verify} />
       <button className="demo-library" onClick={() => nav('存证库')}>
-        存证库 <ArrowRight size={16} />
+        {L('存证库 ', 'Proofs ')}
+        <ArrowRight size={16} />
       </button>
     </div>
   )
@@ -158,48 +169,55 @@ export function Coverage({ db, errors, get, nav }) {
     <div className="coverage-side">
       <div className="toolbar">
         <ChartNoAxesColumn size={25} strokeWidth={2.5} />
-        <h2>数据覆盖率</h2>
+        <h2>{L('数据覆盖率', 'Coverage')}</h2>
         <button onClick={() => nav('数据覆盖率')}>
-          详情 <ArrowRight size={16} />
+          {L('详情 ', 'Details ')}
+          <ArrowRight size={16} />
         </button>
       </div>
       <div className="coverage-card">
         <div className="coverage-cells">
           {[[seen?.length, '收录项目'], [count, '承诺条目'], ...activity].map(([value, label]) => (
-            <div key={label}>
-              <small>{label}</small>
+            <div key={tr(label)}>
+              <small>{tr(label)}</small>
               <b>{format(value)}</b>
             </div>
           ))}
         </div>
         <div className="coverage-rate">
-          <span>机制核验通过率</span>
+          <span>{L('机制核验通过率', 'Mechanism match rate')}</span>
           <b>{rate}</b>
         </div>
-        {hasRate && <progress aria-label="机制核验通过率" value={chain.matched} max={processed} />}
+        {hasRate && (
+          <progress
+            aria-label={L('机制核验通过率', 'Mechanism match rate')}
+            value={chain.matched}
+            max={processed}
+          />
+        )}
         <p>
           {offline
             ? chain
-              ? '链上索引延迟，显示上次记录。'
-              : '链上索引暂不可用，缺失数据以 — 表示。'
-            : '通过率仅统计已处理的 X Layer 事件。'}
-          {errors.claims || claims?.error ? '承诺采集延迟。' : ''}
+              ? L('链上索引延迟，显示上次记录。', 'Index delayed. Showing prior data.')
+              : L('链上索引暂不可用，缺失数据以 — 表示。', 'Index unavailable. Missing values show as —.')
+            : L('通过率仅统计已处理的 X Layer 事件。', 'Based on processed X Layer events only.')}
+          {errors.claims || claims?.error ? L('承诺采集延迟。', 'Claim feed delayed.') : ''}
         </p>
       </div>
       <div className="network">
         <Boxes size={20} />
-        <b>X Layer 主网</b>
+        <b>{L('X Layer 主网', 'X Layer Mainnet')}</b>
         {db.block ? (
           <a
             href={'https://www.oklink.com/x-layer/block/' + db.block.height}
             target="_blank"
             rel="noreferrer"
           >
-            {errors.block ? '上次 ' : ''}#{db.block.height}
+            {errors.block ? L('上次 ', 'Last ') : ''}#{db.block.height}
             <ArrowUpRight size={15} />
           </a>
         ) : (
-          <small>{errors.block ? '暂不可用' : '同步中…'}</small>
+          <small>{errors.block ? L('暂不可用', 'Unavailable') : L('同步中…', 'Syncing…')}</small>
         )}
       </div>
     </div>
@@ -209,13 +227,15 @@ export function Coverage({ db, errors, get, nav }) {
 export function BoardMenu({ nav, active }) {
   const icons = { activity: Activity, buybacks: Flame, heat: ChartColumnBig }
   return (
-    <div className="rank-tabs" role="group" aria-label="榜单类型">
+    <div className="rank-tabs" role="group" aria-label={L('榜单类型', 'Ranking type')}>
       {Object.entries(boards).map(([id, label]) => {
         const Icon = icons[id]
         return (
           <button key={id} aria-pressed={id === active} onClick={() => nav('榜单', id)}>
             <Icon size={19} />
-            {label}榜{!active && <ArrowUpRight size={16} />}
+            {tr(label)}
+            {L('榜', '')}
+            {!active && <ArrowUpRight size={16} />}
           </button>
         )
       })}
@@ -227,7 +247,7 @@ export function VerifyButton({ verify }) {
   return (
     <button className="verify-file" onClick={() => verify(true)}>
       <FileCheck2 size={16} />
-      验证凭证
+      {L('验证凭证', 'Verify')}
     </button>
   )
 }

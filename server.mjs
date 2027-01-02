@@ -32,7 +32,7 @@ const server = createServer(
     }
     const file = path === '/' || /^\/token\/(?:xlayer\/0x[0-9a-fA-F]{40}|solana\/[1-9A-HJ-NP-Za-km-z]{32,44})$/.test(path) ? '/index.html' : path
     if (
-      !/^\/(detective\.png|duck-(32|64|180|256|800)\.png|proof\.svg|hurricane\.json|quantum-cat\.json|mainnet\.json|example\.json|index\.html|logo\.svg|duck\.webp|assets\/[\w-]+\.(css|js))$/.test(
+      !/^\/(detective\.png|duck-(32|64|180|256|800)\.png|proof\.svg|ixg\.json|hurricane\.json|quantum-cat\.json|mainnet\.json|example\.json|index\.html|logo\.svg|duck\.webp|assets\/[\w-]+\.(css|js))$/.test(
         file,
       )
     ) {

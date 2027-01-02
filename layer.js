@@ -1,3 +1,4 @@
+import {history as saveVersions} from './proof-cache.js'
 import {ixg,ixgReport} from './ixg.js'
 import {archive} from './flow-history.js'
 import {seeds} from './routes.js'
@@ -89,6 +90,7 @@ export function layerPromises(id,rpc){
  const task=collect(id,rpc).then(async receipt=>{
    const s=JSON.parse(receipt.payload)
    if(pool && (s.profileRead || s.state)){
+     if(s.profileRead && s.description)await saveVersions(receipt).catch(()=>console.warn('Profile versions delayed'))
      await archive(pool,id,s.symbol,s.claims).catch(()=>console.warn("Flow archive unavailable"))
      const prior=await pool.query('select body from mp.observations where mint=$1',[id]).catch(()=>null)
      if(prior){
