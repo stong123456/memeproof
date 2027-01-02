@@ -1,9 +1,10 @@
 import React,{useState,useEffect,useRef} from 'react'
+import {CashTimeline} from './CashTimeline.jsx'
 import {Bell,Network} from 'lucide-react'
 import {inspectReceipt,checkFingerprint} from './receipt.js'
 import './wallet-network.css'
 const short=a=>a.slice(0,6)+'…'+a.slice(-4)
-const labels={direct:'发行钱包直接卖出',transfer:'发行钱包转出',linked:'接收地址随后卖出'}
+const labels={allocation:'发行时指定分配',allocatedSale:'发行分配后卖出',routed:'发行钱包经路由卖出',direct:'发行钱包直接卖出',transfer:'发行钱包转出',linked:'接收地址随后卖出'}
 const title=e=>e.type==='transfer'&&e.path.length===2?'接收地址再次转出':labels[e.type]
 const eventKey=e=>[e.mint,e.type,e.txid,e.idx].join(':')
 const tx=(id,text)=><a target="_blank" rel="noreferrer" href={'https://www.oklink.com/x-layer/tx/'+id}>{text} ↗</a>
@@ -59,12 +60,14 @@ export function WalletNetwork({id='',get,saved=[],active=true,nav,verify,wallet}
  {!s&&!error&&<p>正在核对地址路径…</p>}
  {s&&<>
  {id&&(s.role?.issuer?<p>发行钱包 {addr(s.role.issuer)} · {tx(s.role.launch_tx,'发行凭证')}<br/>{s.role.hi?'转账扫描（直接卖出另取成交索引）#'+Math.max(Number(s.role.lo),Number(s.role.hi)-86400)+'–'+s.role.hi:'等待首次转账扫描'}</p>:<p>暂未核实发行钱包，无法判断关联卖出。</p>)}
+ {id&&<CashTimeline events={all} buys={s.buys}/>}
+ {s.role?.attribution==='batch'&&<p>发行事件和交易发起人一致。发行分配由池子直接转给指定接收人，不属于发行钱包直接转账。</p>}
  <p>最多追踪两次转账。接收地址可能是个人、合约或服务商。资金往来无法证明同一人控制，也无法证明卖出的是此前收到的那批代币。</p>
  {!events.length&&(!id||s.role?.hi)&&<p>{only?'最近异动中暂无关注项目。':'已扫描范围内暂未匹配到路径。'}</p>}
  {events.map(e=><details key={eventKey(e)}>
  <summary><b>{title(e)}</b>{!id&&unread.includes(e)&&' · 未读'} {e.net&&Number(e.net).toPrecision(5)+' OKB'} · #{e.height} {!id&&short(e.mint)}</summary>
- <div className="wn-flow">{addr(e.issuer)}{e.path.map(h=><React.Fragment key={h.txid}><span>→</span>{addr(h.dst)}</React.Fragment>)}{e.net&&<strong>→ 卖出</strong>}</div>
- {e.path.map(h=><p key={h.txid}>{tx(h.txid,'转账 #'+h.height)} · {h.qty} 最小单位</p>)}
+ <div className="wn-flow">{addr(e.issuer)}{e.via&&<> → 中转合约 {addr(e.via)}</>}{e.path.map(h=><React.Fragment key={h.txid}><span>{h.origin==='allocation'?'指定池子分配 →':'→'}</span>{addr(h.dst)}</React.Fragment>)}{e.net&&<strong>→ 卖出</strong>}</div>
+ {e.path.map(h=><p key={h.txid}>{tx(h.txid,(h.origin==='allocation'?'分配 #':'转账 #')+h.height)} · {h.qty} 最小单位</p>)}
  {e.net&&<p>{tx(e.txid,'卖出凭证')} · 净兑换 {e.net} OKB</p>}
  <p>{tx(e.launch,'发行记录')} · <a href={'/token/xlayer/'+e.mint}>查看代币 {short(e.mint)}</a></p></details>)}
  <small>最近 {events.length} 条 · {new Date(s.checked).toLocaleString('zh-CN')} · {id?'最多 60 条':'最多 150 条'}</small>

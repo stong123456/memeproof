@@ -11,7 +11,7 @@ const zero=pad('0x0'),hex=n=>'0x'+n.toString(16),fmt=n=>formatUnits(n,18)
 const words=l=>/^0x(?:[0-9a-f]{64})+$/.test(l.data)?l.data.slice(2).match(/.{64}/g).map(x=>BigInt('0x'+x)):[]
 const addr=t=>/^0x0{24}[0-9a-f]{40}$/.test(t)&&t!==zero?'0x'+t.slice(-40):null
 export function identity(mint,r){
- if(r?.status!=='0x1'||r.to!==factory||!addr(pad(r.from)))return
+ if(r?.status!=='0x1'||(r.to!==factory&&r.to!==r.from)||!addr(pad(r.from)))return
  const logs=r.logs.filter(l=>!l.removed&&l.transactionHash===r.transactionHash&&l.blockHash===r.blockHash)
  const e=logs.find(l=>l.address===factory&&l.topics[0]===launch&&l.topics[1]===pad(mint)&&l.topics[2]===pad(r.from)&&words(l)[1]===BigInt(r.from))
  if(!e)return
@@ -19,7 +19,27 @@ export function identity(mint,r){
  const init=logs.find(l=>l.address===manager&&l.topics[0]===initialize&&l.topics[1]===pool&&l.topics[2]===zero&&l.topics[3]===pad(mint))
  const venue=venues.find(v=>words(init||{})[2]===BigInt(v))
  if(!venue||!logs.some(l=>l.address===mint&&l.topics[0]===transfer&&l.topics[1]===zero&&l.topics[2]===pad(venue)&&words(l)[0]>0n))return
+ if(r.to===r.from&&!logs.some(l=>l.address===r.from&&l.topics[0]===distribution&&l.topics[1]===pad(mint)))return
  return {issuer:r.from,launch_tx:r.transactionHash,pool_id:pool,venue,born:Number(r.blockNumber)}
+}
+const distribution='0x5a586a26c312b75cf2b1c19a1cc883455c9ef37a301aa7f0aed968c83e8dfd2d'
+export function allocations(mint,r){
+ const role=identity(mint,r)
+ if(!role||r.from!==r.to)return []
+ const result=[]
+ const logs=r.logs.filter(l=>!l.removed&&l.transactionHash===r.transactionHash&&l.blockHash===r.blockHash)
+ for(const [i,l] of logs.entries()){
+  const dst=addr(l.topics[2])
+  if(i<4||!dst||dst===r.from||l.address!==r.from||l.topics[0]!==distribution||l.topics[1]!==pad(mint))continue
+  const move=logs[i-1],buy=logs[i-2],qty=words(l)[0]
+  if(!qty||move.address!==mint||move.topics[0]!==transfer||move.topics[1]!==pad(manager)||move.topics[2]!==pad(dst)||words(move)[0]!==qty)continue
+  const [router,side,paid,out,a,b]=words(buy)
+  if(buy.address!==role.venue||buy.topics[0]!==trade||buy.topics[1]!==pad(mint)||buy.topics[2]!==pad(r.from)||side!==1n||out!==qty||b==null)continue
+  const s=logs.slice(i-5<0?0:i-5,i-2).find(x=>x.address===manager&&x.topics[0]===swap&&x.topics[1]===role.pool_id&&BigInt(x.topics[2])===router)
+  if(!s||words(s)[1]!==qty||a+b-BigInt.asIntN(256,words(s)[0])!==paid)continue
+  result.push({mint,src:r.from,dst,idx:Number(move.logIndex),height:role.born,txid:r.transactionHash,qty:String(qty),origin:'allocation'})
+ }
+ return result
 }
 async function resolve(pool,rpc,mint,head){
  let lo=1,hi=head
@@ -53,10 +73,15 @@ export function sale(role,mint,r){
  const trades=logs.filter(l=>l.address===role.venue&&l.topics[0]===trade&&l.topics[1]===pad(mint)&&l.topics[2]===pad(role.issuer))
  if(trades.length!==1)return
  const [actor,side,net,qty,a,b]=words(trades[0])
- if(side!==0n||!net||!qty||b==null||actor!==BigInt(r.to))return
- const paid=logs.filter(l=>l.address===mint&&l.topics[0]===transfer&&l.topics[1]===pad(role.issuer)&&l.topics[2]===pad(manager))
+ if(side!==0n||!net||!qty||b==null)return
+ const via='0xbb8ca112ec75db02f9efec50593f99b7c4a74f3e'
+ const routed=r.to==='0x7c5bee2a8091c3ef39072f64f18fac913060aeaf'&&actor===BigInt(via)
+ if(!routed&&actor!==BigInt(r.to))return
+ const payer=routed?via:role.issuer
+ if(routed&&!logs.some(l=>l.address===mint&&l.topics[0]===transfer&&l.topics[1]===pad(role.issuer)&&l.topics[2]===pad(via)&&words(l)[0]===qty))return
+ const paid=logs.filter(l=>l.address===mint&&l.topics[0]===transfer&&l.topics[1]===pad(payer)&&l.topics[2]===pad(manager))
  if(paid.length!==1||words(paid[0])[0]!==qty)return
- const matched=logs.find(l=>l.address===manager&&l.topics[0]===swap&&l.topics[1]===role.pool_id&&l.topics[2]===pad(r.to)&&words(l).length===6&&words(l)[0]===net+a+b&&BigInt.asIntN(256,words(l)[1])===-qty)
+ const matched=logs.find(l=>l.address===manager&&l.topics[0]===swap&&l.topics[1]===role.pool_id&&l.topics[2]===pad(routed?via:r.to)&&words(l).length===6&&words(l)[0]===net+a+b&&BigInt.asIntN(256,words(l)[1])===-qty)
  return matched?net:null
 }
 export function parseMove(l){
@@ -71,13 +96,19 @@ export function parseMove(l){
 async function recentIssuers(pool,rpc){
  const {rows}=await pool.query(`select p.mint,p.example,max(m.height) latest from mp.fund_moves m
   join mp.chain_projects p using(mint) left join mp.fund_roles r using(mint)
-  where m.kind='out' and p.family='Xeno · 工厂发行' and m.height>p.first_block and r.mint is null
+  where m.kind='out' and p.family='Xeno · 工厂发行' and m.height>p.first_block and (r.mint is null or (r.issuer is null and r.attribution is null))
   group by p.mint,p.example order by latest desc limit 8`)
  for(const {mint,example} of rows){
   const r=await rpc('eth_getTransactionReceipt',[example])
   if(!r||r.transactionHash!==example)continue
+  const block=await rpc('eth_getBlockByNumber',[r.blockNumber,false])
+  if(block.hash!==r.blockHash||!block.transactions.includes(example))continue
   const role=identity(mint,r)
-  await pool.query('insert into mp.fund_roles(mint,issuer,launch_tx,pool_id,venue,born) values($1,$2,$3,$4,$5,$6) on conflict do nothing',[mint,role?.issuer,role?.launch_tx,role?.pool_id,role?.venue,role?.born])
+  const edges=allocations(mint,r)
+  await pool.query(`with put as (insert into mp.wallet_edges select * from jsonb_populate_recordset(null::mp.wallet_edges,$8::jsonb) on conflict do nothing)
+  insert into mp.fund_roles as f(mint,issuer,launch_tx,pool_id,venue,born,attribution) values($1,$2,$3,$4,$5,$6,$7)
+  on conflict(mint) do update set issuer=excluded.issuer,launch_tx=excluded.launch_tx,pool_id=excluded.pool_id,venue=excluded.venue,born=excluded.born,attribution=excluded.attribution where f.issuer is null`,
+  [mint,role?.issuer,role?.launch_tx,role?.pool_id,role?.venue,role?.born,role?(r.to===r.from?'batch':'factory'):'unresolved',JSON.stringify(edges)])
  }
 }
 async function roles(pool,rpc,head){
@@ -94,7 +125,7 @@ async function confirm(pool,rpc){
    const block=await rpc('eth_getBlockByNumber',[r.blockNumber,false])
    if(block.hash!==r.blockHash||!block.transactions.includes(row.txid))continue
    const net=sale(row,row.mint,r)
-   await pool.query('update mp.fund_moves set kind=$4,tokens=$5 where mint=$1 and txid=$2 and idx=$3',[row.mint,row.txid,row.idx,net?'sale':'uncertain',net?.toString()])
+   await pool.query('update mp.fund_moves set kind=$4,tokens=$5,via=$6 where mint=$1 and txid=$2 and idx=$3',[row.mint,row.txid,row.idx,net?'sale':'uncertain',net?.toString(),net&&r.to==='0x7c5bee2a8091c3ef39072f64f18fac913060aeaf'?'0xbb8ca112ec75db02f9efec50593f99b7c4a74f3e':null])
   }
 }
 export function normalizeCost(c){

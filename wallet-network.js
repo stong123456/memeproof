@@ -3,7 +3,7 @@ import {manager,factory,hook,pad} from './fingerprint.js'
 import {sale} from './funds.js'
 import {signSnapshot} from './seal.js'
 const transfer='0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef'
-const excluded=new Set([manager,hook,factory,'0xf472f301b1a28d46efe520d14443d4029ceda8ec','0x'+'0'.repeat(40),'0x'+'dead'.padStart(40,'0')])
+const excluded=new Set(['0xbb8ca112ec75db02f9efec50593f99b7c4a74f3e',manager,hook,factory,'0xf472f301b1a28d46efe520d14443d4029ceda8ec','0x'+'0'.repeat(40),'0x'+'dead'.padStart(40,'0')])
 const hex=n=>'0x'+n.toString(16)
 export function edge(l){
  if(l.removed||l.topics?.length!==3||l.topics[0]!==transfer||!l.topics.slice(1).every(t=>/^0x0{24}[a-f0-9]{40}$/.test(t))||!/^0x[a-f0-9]{64}$/.test(l.data)||!BigInt(l.data))return
@@ -96,25 +96,26 @@ const cache=new Map()
 export async function walletFeed(pool,id){
  const old=cache.get(id)
  if(old?.until>Date.now())return old.value
- const {rows:roles}=await pool.query(`select r.mint,r.issuer,r.launch_tx,s.lo,s.hi from mp.fund_roles r left join mp.wallet_scans s using(mint) where r.issuer is not null and ($1='' or r.mint=$1)`,[id])
+ const {rows:roles}=await pool.query(`select r.mint,r.issuer,r.launch_tx,r.attribution,s.lo,s.hi from mp.fund_roles r left join mp.wallet_scans s using(mint) where r.issuer is not null and ($1='' or r.mint=$1)`,[id])
  const {rows:edges}=await pool.query(`select e.* from mp.wallet_edges e join mp.fund_roles r using(mint) join mp.wallet_scans s using(mint)
- where ($1='' or e.mint=$1) and e.height>=s.hi-86400 and e.height>=r.born and (e.src=r.issuer or exists(select from mp.wallet_edges a where a.mint=e.mint and a.src=r.issuer and a.dst=e.src and a.height<=e.height))`,[id])
+ where ($1='' or e.mint=$1) and e.dst<>'0xbb8ca112ec75db02f9efec50593f99b7c4a74f3e' and e.height>=s.hi-86400 and e.height>=r.born and (e.src=r.issuer or exists(select from mp.wallet_edges a where a.mint=e.mint and a.src=r.issuer and a.dst=e.src and a.height<=e.height))`,[id])
  const {rows:out}=await pool.query("select * from mp.wallet_exits where net is not null and ($1='' or mint=$1)",[id])
- const {rows:direct}=await pool.query("select mint,height,recipient seller,txid,tokens net,idx from mp.fund_moves where kind='sale' and ($1='' or mint=$1) order by height desc limit 80",[id])
+ const {rows:direct}=await pool.query("select mint,height,recipient seller,txid,tokens net,idx,via from mp.fund_moves where kind='sale' and ($1='' or mint=$1) order by height desc limit 80",[id])
  const events=[]
  for(const role of roles){
   const mint=role.mint,issuer=role.issuer
   const routes=paths(issuer,edges.filter(e=>e.mint===mint))
-  const emit=(type,path,x)=>events.push({type,mint,issuer,launch:role.launch_tx,path,height:Number(x.height),txid:x.txid,idx:x.idx,net:x.net?formatUnits(BigInt(x.net),18):null,qty:x.qty})
-  for(const p of routes)emit('transfer',p,p.at(-1))
+  const emit=(type,path,x)=>events.push({type,via:x.via,mint,issuer,launch:role.launch_tx,path,height:Number(x.height),txid:x.txid,idx:x.idx,net:x.net?formatUnits(BigInt(x.net),18):null,qty:x.qty})
+  for(const p of routes)emit(p[0].origin==='allocation'&&p.length===1?'allocation':'transfer',p,p.at(-1))
   for(const x of out.filter(x=>x.mint===mint)){
    const p=linkExit(routes,x)
-   if(p)emit('linked',p,x)
+   if(p)emit(p[0].origin==='allocation'?'allocatedSale':'linked',p,x)
   }
-  for(const x of direct.filter(x=>x.mint===mint))emit('direct',[],x)
+  for(const x of direct.filter(x=>x.mint===mint))emit(x.via?'routed':'direct',[],x)
  }
  events.sort((a,b)=>b.height-a.height||b.idx-a.idx)
- const value=signSnapshot({kind:'statement',section:'wallets',chain:196,token:id,checked:Date.now(),tracked:roles.filter(r=>r.hi).length,role:id?roles[0]:undefined,events:events.slice(0,id?60:150)})
+ const buys=id?(await pool.query("select txid,(claim->>'block')::int height,claim->>'input' amount from mp.flow_history where mint=$1 and claim->>'buyback'='true' and claim ? 'input' order by at_ms desc limit 100",[id])).rows:[]
+ const value=signSnapshot({buys,kind:'statement',section:'wallets',chain:196,token:id,checked:Date.now(),tracked:roles.filter(r=>r.hi).length,role:id?roles[0]:undefined,events:events.slice(0,id?60:150)})
  if(cache.size>=128)cache.delete(cache.keys().next().value)
  cache.set(id,{until:Date.now()+20000,value})
  return value
