@@ -9,7 +9,7 @@ import {
   enrich,
   walletRows,
 } from './discovery-model.js'
-import { marketChange, poolActivity, pair } from './providers.js'
+import { marketChange, poolActivity, pair, loadTakeovers } from './providers.js'
 import { screen, pageFeeds } from './screens.js'
 import { signSnapshot, signerInfo } from './seal.js'
 
@@ -162,4 +162,47 @@ test('only accept signed, pinned X Layer global wallet boards', () => {
     { kind: 'alerts' },
   ])
     assert.throws(() => walletRows(signSnapshot({ ...snapshot, ...override }), pin))
+})
+
+test('CTO Watch preserves the newest valid Solana claim without a quote and never invents market data', async () => {
+  const tokenAddress = 'EMp9aqKkJug4gvFFVPzZEfCQz7cFBvZoSpxH4Xytpump'
+  const row = { tokenAddress, chainId: 'solana', claimDate: '2026-12-30T10:40:00Z', description: 'newest' }
+  const feed = [
+    { ...row, claimDate: '2026-12-29T10:40:00Z' },
+    row,
+    { ...row, chainId: 'ethereum' },
+    { ...row, claimDate: 'invalid' },
+  ]
+  for (const lookup of [
+    async () => {
+      throw Error('quotes offline')
+    },
+    async () => null,
+    async () => [],
+  ]) {
+    const rows = await loadTakeovers((path) => (path.startsWith('community-') ? feed : lookup()))
+    assert.equal(rows.length, 1)
+    assert.equal(rows[0].id, tokenAddress)
+    assert.equal(rows[0].claim, Date.parse(row.claimDate))
+    assert.equal(rows[0].description, 'newest')
+    assert.equal(rows[0].cap, undefined)
+    assert.equal(rows[0].volume, undefined)
+  }
+  const [enriched] = await loadTakeovers((path) =>
+    path.startsWith('community-')
+      ? feed
+      : [{ chainId: 'solana', baseToken: { address: tokenAddress, symbol: 'TOKEN' }, marketCap: 120 }],
+  )
+  assert.equal(enriched.cap, 120)
+  assert.equal(enriched.claim, Date.parse(row.claimDate))
+})
+
+test('an unavailable CTO claim feed stays distinguishable from zero claims', async () => {
+  await assert.rejects(
+    loadTakeovers(async () => {
+      throw Error('offline')
+    }),
+  )
+  await assert.rejects(loadTakeovers(async () => ({})))
+  assert.deepEqual(await loadTakeovers(async () => []), [])
 })

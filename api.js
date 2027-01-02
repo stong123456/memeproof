@@ -20,7 +20,7 @@ import { coverage } from './coverage.js'
 import { okxMarket } from './okx.js'
 import { metrics, stored, featured } from './metrics.js'
 import { dna, personal, sweep } from './intelligence.js'
-import { pumpCoin, pool, pair, takeover } from './providers.js'
+import { pumpCoin, pool, pair, loadTakeovers } from './providers.js'
 import { apiHandler } from './http.js'
 import { fetchJson, rpcCall } from './network.js'
 import { validAddress, mintProof } from './solana.js'
@@ -200,23 +200,7 @@ async function api(path, q, local = false) {
     }
     return [...selected.values()]
   }
-  if (path === 'cto') {
-    const a = (await read(dex + 'community-takeovers/latest/v1'))
-      .filter(
-        (x) =>
-          x?.chainId === 'solana' && validAddress(x.tokenAddress) && Number.isFinite(Date.parse(x.claimDate)),
-      )
-      .slice(0, 30)
-    if (!a.length) return []
-    const pairs = await read(dex + 'tokens/v1/solana/' + a.map((x) => x.tokenAddress).join(','))
-    const tokens = pairs.map(pair).filter(Boolean)
-    return a.map((x) =>
-      takeover(
-        x,
-        tokens.find((y) => y.id === x.tokenAddress),
-      ),
-    )
-  }
+  if (path === 'cto') return loadTakeovers((path) => read(dex + path))
   if (path === 'search' && q && q.length <= 80) {
     const a = validAddress(q)
       ? await read(dex + 'tokens/v1/solana/' + q)

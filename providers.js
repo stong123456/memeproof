@@ -130,3 +130,38 @@ export function takeover(x, token) {
     description: name,
   }
 }
+
+// The claim feed is authoritative for the date. Quotes only enrich the rows.
+export async function loadTakeovers(read) {
+  const feed = await read('community-takeovers/latest/v1')
+  if (!Array.isArray(feed)) throw Error('社区接管数据格式异常')
+  const newest = new Map()
+  for (const x of feed) {
+    if (
+      x?.chainId !== 'solana' ||
+      !validAddress(x.tokenAddress) ||
+      typeof x.claimDate !== 'string' ||
+      !Number.isFinite(Date.parse(x.claimDate))
+    )
+      continue
+    const prior = newest.get(x.tokenAddress)
+    if (!prior || Date.parse(prior.claimDate) < Date.parse(x.claimDate)) newest.set(x.tokenAddress, x)
+  }
+  const claims = [...newest.values()]
+    .sort((a, b) => Date.parse(b.claimDate) - Date.parse(a.claimDate))
+    .slice(0, 30)
+  if (!claims.length) return []
+  let tokens = []
+  try {
+    const pairs = await read('tokens/v1/solana/' + claims.map((x) => x.tokenAddress).join(','))
+    if (Array.isArray(pairs)) tokens = pairs.map(pair).filter(Boolean)
+  } catch {
+    // A market outage cannot invalidate a separately sourced takeover claim.
+  }
+  return claims.map((x) =>
+    takeover(
+      x,
+      tokens.find((y) => y.id === x.tokenAddress),
+    ),
+  )
+}
