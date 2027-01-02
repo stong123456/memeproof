@@ -1,3 +1,4 @@
+import { pin as trusted } from './client-pin.js'
 import { inspectReceipt, checkFingerprint } from './receipt.js'
 import { safeLink } from './links.js'
 import { download } from './Verifier.jsx'
@@ -28,7 +29,7 @@ export default function Evidence({ id, archive, verify }) {
       if (!pinned && !archive && !document.hidden && !sig) refresh((n) => n + 1)
     }, 90000)
     return () => clearInterval(t)
-  }, [sig, pinned])
+  }, [sig, pinned, archive])
   const [r, set] = useState(null),
     [input, type] = useState('')
   useEffect(() => {
@@ -46,7 +47,7 @@ export default function Evidence({ id, archive, verify }) {
         if (!response.ok) throw Error('未能获取报告，数据源可能暂时不可用。')
         const receipt = await response.json()
         const { snapshot, fingerprint } = inspectReceipt(receipt)
-        checkFingerprint(fingerprint, import.meta.env.VITE_MEMEPROOF_TRUSTED_FINGERPRINT)
+        checkFingerprint(fingerprint, trusted)
         if (
           snapshot.mint !== id ||
           (archive && receipt.digest !== archive) ||
@@ -65,7 +66,7 @@ export default function Evidence({ id, archive, verify }) {
       ok = false
       controller.abort()
     }
-  }, [id, sig, tick])
+  }, [id, sig, tick, archive])
   if (!r) return <p>正在读取 X 原帖、Solana 交易和 X Layer 验签结果…</p>
   const form = (
     <form
@@ -152,7 +153,7 @@ export default function Evidence({ id, archive, verify }) {
               <b>
                 {c.kind} · {c.result}
               </b>
-              　{c.reason}
+               {c.reason}
             </p>
           ))}
         </div>

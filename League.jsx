@@ -153,25 +153,31 @@ export default function League({ wallet, pump, open, verify, Avatar, legacy, ref
   const [notice, say] = useState('')
   const [limit, more] = useState(9)
   const request = (path, body) => queryLeague(wallet, path, body)
-  const serial = useRef(0)
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   const top = useRef(null)
   useEffect(() => {
-    if (busy) return
-    const turn = ++serial.current
-    request()
+    if (busy || picking) return
+    let active = true
+    queryLeague(wallet)
       .then((rows) => {
-        if (turn === serial.current) {
+        if (active) {
           setHistory(rows)
-          if (!picking) fail('')
+          fail((old) => (old.startsWith('暂时无法同步战绩') ? '' : old))
         }
       })
       .catch(() => {
-        if (turn === serial.current) fail('暂时无法同步战绩，请检查本机存储和网络后刷新。')
+        if (active) fail('暂时无法同步战绩，请检查本机存储和网络后刷新。')
       })
     return () => {
-      serial.current++
+      active = false
     }
-  }, [refreshing, busy])
+  }, [refreshing, busy, wallet, picking])
   const projects = pump.filter((p) => p.complete === false && !history?.some((r) => r.mint === p.id))
   function choose(p, choice) {
     if (picking?.id !== p.id) write('')
@@ -183,7 +189,6 @@ export default function League({ wallet, pump, open, verify, Avatar, legacy, ref
     spin(true)
     fail('')
     say('')
-    serial.current++
     try {
       const rows = await request('', {
         mint: picking.id,
@@ -215,7 +220,8 @@ export default function League({ wallet, pump, open, verify, Avatar, legacy, ref
     spin(true)
     fail('')
     try {
-      verify(await request('?mint=' + encodeURIComponent(mint) + '&kind=' + kind))
+      const file = await request('?mint=' + encodeURIComponent(mint) + '&kind=' + kind)
+      if (mounted.current) verify(file)
     } catch (err) {
       fail(err.message)
     } finally {

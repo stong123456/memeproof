@@ -1,8 +1,10 @@
-import React,{useState,useEffect,useRef} from 'react'
+import {pin,feedPin} from './client-pin.js'
+import React,{useState,useEffect,useRef,useMemo} from 'react'
 import {CashTimeline} from './CashTimeline.jsx'
 import {Bell,Network} from 'lucide-react'
 import {inspectReceipt,checkFingerprint} from './receipt.js'
 import './wallet-network.css'
+const empty=[]
 const short=a=>a.slice(0,6)+'…'+a.slice(-4)
 const labels={allocation:'发行时指定分配',allocatedSale:'发行分配后卖出',routed:'发行钱包经路由卖出',direct:'发行钱包直接卖出',transfer:'发行钱包转出',linked:'接收地址随后卖出'}
 const title=e=>e.type==='transfer'&&e.path.length===2?'接收地址再次转出':labels[e.type]
@@ -13,8 +15,11 @@ function read(key){try{return JSON.parse(localStorage.getItem(key))||[]}catch{re
 export function WalletNetwork({id='',get,saved=[],active=true,nav,verify,wallet}){
  const [data,set]=useState(),[error,fail]=useState(false),[only,filter]=useState(false)
  const key='mp-wallet-events-v1-'+(wallet||'guest')
- const [seen,mark]=useState(()=>read(key)),prev=useRef(null)
- const watch=new Set(saved.map(p=>p.id.toLowerCase()))
+ const [seen,mark]=useState(()=>{
+  const data=read(key)
+  return Array.isArray(data)?data.filter(k=>typeof k==='string').slice(0,500):[]
+ }),prev=useRef(null)
+ const watch=useMemo(()=>new Set(saved.map(p=>p.id.toLowerCase())),[saved])
  useEffect(()=>{
   let stop=false,pending=false
   async function load(){
@@ -23,7 +28,7 @@ export function WalletNetwork({id='',get,saved=[],active=true,nav,verify,wallet}
    try{
     const receipt=await get('wallets'+(id?'?q='+id:''))
     const {snapshot:s,fingerprint}=inspectReceipt(receipt)
-    checkFingerprint(fingerprint,import.meta.env.VITE_MEMEPROOF_TRUSTED_FINGERPRINT||(location.hostname==='memeproof.fun'?'0x1717cb40ad17c5243d66c37a9ccf2f11198500a50d5f07c59df4d19ccd7594a9':''))
+    checkFingerprint(fingerprint,id?pin:feedPin)
     if(s.section!=='wallets'||s.chain!==196||s.token!==id.toLowerCase()||!Array.isArray(s.events))throw Error()
     if(!stop){set({s,receipt});fail(false)}
    }catch{if(!stop)fail(true)}finally{pending=false}
@@ -32,16 +37,16 @@ export function WalletNetwork({id='',get,saved=[],active=true,nav,verify,wallet}
   const timer=setInterval(load,30000)
   return ()=>{stop=true;clearInterval(timer)}
  },[id,get])
- const s=data?.s,all=s?.events||[],mine=all.filter(e=>watch.has(e.mint)),events=only?mine:all
+ const s=data?.s,all=s?.events||empty,mine=useMemo(()=>all.filter(e=>watch.has(e.mint)),[all,watch]),events=only?mine:all
  const unread=mine.filter(e=>!seen.includes(eventKey(e)))
  useEffect(()=>{
   if(!s||id)return
   const fresh=mine.filter(e=>prev.current&&!prev.current.has(eventKey(e))&&!seen.includes(eventKey(e)))
   prev.current=new Set(all.map(eventKey))
   if(fresh.length&&read('mp-wallet-notify')===true&&window.Notification?.permission==='granted'){
-   try{new Notification('MemeProof · '+title(fresh[0]),{body:short(fresh[0].mint)+' · #'+fresh[0].height,tag:'mp-wallet-alert'})}catch{}
+   try{new Notification('MemeProof · '+title(fresh[0]),{body:short(fresh[0].mint)+' · #'+fresh[0].height,tag:'mp-wallet-alert'})}catch{note('浏览器通知发送失败，仍可查看站内提醒。')}
   }
- },[s])
+ },[s,id,mine,all,seen])
  const [enabled,enable]=useState(()=>read('mp-wallet-notify')===true&&window.Notification?.permission==='granted'),[message,note]=useState('')
  async function toggle(){
   try{
@@ -56,7 +61,7 @@ export function WalletNetwork({id='',get,saved=[],active=true,nav,verify,wallet}
  {!id&&<><div className="heat-switch"><button aria-pressed={!only} onClick={()=>filter(false)}>全部异动</button><button aria-pressed={only} onClick={()=>filter(true)}>我的关注 · {unread.length} 未读</button></div>
  <p>页面打开时每 30 秒检查一次，链上数据需等待 12 个区块确认及后台扫描。浏览器通知仅针对关注项目。</p>
  <div className="wn-actions"><button onClick={toggle}>{enabled?'关闭浏览器通知':'开启浏览器通知'}</button>
- {!!unread.length&&<button onClick={()=>{const next=[...new Set([...mine.map(eventKey),...seen])].slice(0,500);mark(next);try{localStorage.setItem(key,JSON.stringify(next))}catch{}}}>关注提醒全部已读</button>}</div>{message&&<p>{message}</p>}</>}
+ {!!unread.length&&<button onClick={()=>{const next=[...new Set([...mine.map(eventKey),...seen])].slice(0,500);mark(next);try{localStorage.setItem(key,JSON.stringify(next))}catch{note('本机无法保存已读状态。')}}}>关注提醒全部已读</button>}</div>{message&&<p>{message}</p>}</>}
  {!s&&!error&&<p>正在核对地址路径…</p>}
  {s&&<>
  {id&&(s.role?.issuer?<p>发行钱包 {addr(s.role.issuer)} · {tx(s.role.launch_tx,'发行凭证')}<br/>{s.role.hi?'转账扫描（直接卖出另取成交索引）#'+Math.max(Number(s.role.lo),Number(s.role.hi)-86400)+'–'+s.role.hi:'等待首次转账扫描'}</p>:<p>暂未核实发行钱包，无法判断关联卖出。</p>)}

@@ -139,6 +139,8 @@ export function apiHandler({
   trustCloudflare = false,
 }) {
   const acquire = createLimiter()
+  // Keep sign-out available even when several token pages are still loading.
+  const session = createLimiter({ limit: 120, concurrency: 8 })
   const validation = createLimiter({ limit: 20, concurrency: 5 })
   const publicFeed = createLimiter({ limit: 30, concurrency: 4 })
   return async (req, res) => {
@@ -188,11 +190,15 @@ export function apiHandler({
         'transaction',
       ].includes(name) ||
       (name === 'claims' && q)
-    const release = ['transaction', 'recheck'].includes(name)
-      ? validation(clientAddress(req, trustCloudflare), 1)
-      : name === 'wallets' && !q
-        ? publicFeed(clientAddress(req, trustCloudflare), 1)
-        : acquire(clientAddress(req, trustCloudflare), costly ? 12 : 1)
+    const peer = clientAddress(req, trustCloudflare)
+    const release =
+      name === 'auth'
+        ? session(peer, req.method === 'POST' ? 6 : 1)
+        : ['transaction', 'recheck'].includes(name)
+          ? validation(peer, 1)
+          : name === 'wallets' && !q
+            ? publicFeed(peer, 1)
+            : acquire(peer, costly ? 12 : 1)
     if (!release) {
       res.setHeader('Retry-After', '60')
       return send(429, { error: '请稍后再试' })

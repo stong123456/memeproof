@@ -1,3 +1,4 @@
+import { decodeOutput } from 'xlayer-pqc/ml-dsa'
 // Confirmed mainnet deployments from SUBMISSION.md. Always recheck before reporting a live result.
 export const issuer = '0x1717cb40ad17c5243d66c37a9ccf2f11198500a50d5f07c59df4d19ccd7594a9'
 export const specimens = [
@@ -20,17 +21,45 @@ export const specimens = [
     block: 79926965,
   },
 ]
+// A pending transaction can accompany a valid precompile call, but it cannot
+// stand in for a confirmed deployment or a different transaction.
 export function verifiedBlock(result, expected) {
   const anchor = result?.anchor
   if (
     result?.chain !== 196 ||
     !Number.isSafeInteger(result.height) ||
     result.height <= 0 ||
-    (expected &&
-      (anchor?.txid !== expected.txid ||
-        anchor?.addr !== expected.addr ||
-        anchor?.block !== expected.block ||
-        result.height < anchor.block))
+    typeof result.result !== 'string' ||
+    !decodeOutput(result.result)
+  )
+    throw Error('主网验签结果无效')
+  if (!expected) {
+    if (anchor != null) throw Error('主网返回了未请求的存证')
+    return result.height
+  }
+  if (
+    typeof expected.txid !== 'string' ||
+    !/^0x[a-f0-9]{64}$/i.test(expected.txid) ||
+    anchor?.txid !== expected.txid
+  )
+    throw Error('存证交易不匹配')
+  if (
+    anchor.pending === true &&
+    anchor.addr === undefined &&
+    anchor.block === undefined &&
+    expected.addr === undefined &&
+    expected.block === undefined
+  )
+    return result.height
+  if (
+    anchor.pending ||
+    typeof anchor.addr !== 'string' ||
+    !/^0x[a-f0-9]{40}$/i.test(anchor.addr) ||
+    !Number.isSafeInteger(anchor.block) ||
+    anchor.block <= 0 ||
+    result.height < anchor.block ||
+    (expected.addr !== undefined && anchor.addr !== expected.addr) ||
+    (expected.block !== undefined && anchor.block !== expected.block)
   )
     throw Error('主网结果与存证不符')
   return result.height

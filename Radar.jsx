@@ -7,9 +7,7 @@ import {
   RefreshCw,
   ChevronDown,
   Clock3,
-  ScanLine,
   SearchCheck,
-  Boxes,
   Check,
   ListFilter,
 } from 'lucide-react'

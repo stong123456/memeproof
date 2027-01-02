@@ -1,7 +1,7 @@
 import { tr } from './locale.js'
 import { L } from './locale.js'
 import { ShareProof } from './PublicProof.jsx'
-import { verifiedBlock } from './specimens.js'
+import { verifiedBlock, issuer } from './specimens.js'
 import { NativeInfo } from './Intel.jsx'
 import React, { useEffect, useState } from 'react'
 import { BarChart3, ShieldCheck } from 'lucide-react'
@@ -123,7 +123,10 @@ export function Stats({ verify, copy, Avatar, usd }) {
         )}
         <div className="specimens">
           {matches.slice(0, limit).map((m) => (
-            <Specimen key={m.digest} {...{ m, verify, copy, Avatar, usd, time: data?.time }} />
+            <Specimen
+              key={[m.digest, m.token, m.kind, m.txid, m.addr, m.block].join(':')}
+              {...{ m, verify, copy, Avatar, usd, time: data?.time }}
+            />
           ))}
         </div>
         {matches.length > limit && (
@@ -198,7 +201,13 @@ export function PlatformStats() {
 function Specimen({ m, verify, copy, Avatar, usd, time }) {
   const { digest, token, symbol, kind } = m
   const cat = kind === 'native',
-    tx = m.addr ? m : null
+    tx =
+      /^0x[a-f0-9]{40}$/i.test(m.addr) &&
+      /^0x[a-f0-9]{64}$/i.test(m.txid) &&
+      Number.isSafeInteger(m.block) &&
+      m.block > 0
+        ? m
+        : null
   const name =
     digest === fartDigest
       ? 'fartcoin'
@@ -207,15 +216,15 @@ function Specimen({ m, verify, copy, Avatar, usd, time }) {
         : digest
   const [receipt, save] = useState(null),
     [problem, warn] = useState(''),
-    [network, show] = useState(''),
+    [network, show] = useState(null),
     [quote, update] = useState({})
   useEffect(() => {
     let ok = true
-    fetch('/api/original?q=' + digest)
+    fetch('/api/original?q=' + digest, { signal: AbortSignal.timeout(18000) })
       .then((r) => r.json())
       .then((file) => {
         const { fingerprint, snapshot } = inspectReceipt(file)
-        checkFingerprint(fingerprint, '0x1717cb40ad17c5243d66c37a9ccf2f11198500a50d5f07c59df4d19ccd7594a9')
+        checkFingerprint(fingerprint, issuer)
         if (
           file.digest !== digest ||
           snapshot.kind !== kind ||
@@ -224,14 +233,16 @@ function Specimen({ m, verify, copy, Avatar, usd, time }) {
           throw Error()
         if (ok) save(file)
       })
-      .catch(() => warn('凭证校验失败'))
+      .catch(() => {
+        if (ok) warn('凭证校验失败')
+      })
     return () => {
       ok = false
     }
-  }, [digest])
+  }, [digest, cat, kind, token])
   useEffect(() => {
     let ok = true
-    fetch('/api/quote?q=' + digest)
+    fetch('/api/quote?q=' + digest, { signal: AbortSignal.timeout(18000) })
       .then((r) => r.json())
       .then((q) => {
         if (ok) update(q)
@@ -246,24 +257,27 @@ function Specimen({ m, verify, copy, Avatar, usd, time }) {
   const s = receipt && JSON.parse(receipt.payload)
   const link = cat ? 'https://web3.okx.com/zh-hans/token/x-layer/' + token : 'https://pump.fun/coin/' + token
   async function recheck() {
-    show('复验中…')
+    show({ busy: true, text: L('复验中…', 'Checking…') })
     try {
       const { publicKey, signature } = receipt
       const r = await fetch('/api/recheck', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ publicKey, signature, digest, txid: tx?.txid }),
+        signal: AbortSignal.timeout(40000),
       })
       const a = await r.json()
       if (!r.ok) throw Error()
       verifiedBlock(a, tx)
-      show(
-        '主网验签通过 · 区块 #' +
+      show({
+        confirmed: Boolean(tx),
+        text:
+          L('主网验签通过 · 区块 #', 'Mainnet signature verified · Block #') +
           a.height +
           (tx ? L(' · 合约已匹配', ' · Matched') : L(' · 未核对部署', ' · Unchecked')),
-      )
+      })
     } catch {
-      show('复验未通过或节点暂不可用，请重试')
+      show({ text: L('复验未通过或节点暂不可用，请重试', 'Verification failed or node unavailable. Retry.') })
     }
   }
 
@@ -277,7 +291,13 @@ function Specimen({ m, verify, copy, Avatar, usd, time }) {
             <a href={'/token/' + (cat ? 'xlayer/' : 'solana/') + token}>{symbol} ↗</a>
           </h3>
         </div>
-        <span>{tx ? L('✓ 已确认', '✓ Confirmed') : L('回执待核对', 'Pending')}</span>
+        <span>
+          {tx && receipt && network?.confirmed
+            ? L('✓ 已确认', '✓ Confirmed')
+            : tx
+              ? L('回执待复验', 'Recheck receipt')
+              : L('回执待核对', 'Pending')}
+        </span>
       </div>
       <button className="lib-address" onClick={() => copy(token)} title={L('复制代币地址', 'Copy address')}>
         <span>
@@ -319,7 +339,7 @@ function Specimen({ m, verify, copy, Avatar, usd, time }) {
         {problem || (receipt ? L('ML-DSA-65 验签通过', 'ML-DSA-65 verified') : L('校验中…', 'Checking…'))}
       </p>
       <div className="guide-actions">
-        <button className="check-chain" disabled={!receipt || network === '复验中…'} onClick={recheck}>
+        <button className="check-chain" disabled={!receipt || network?.busy} onClick={recheck}>
           {L('主网复验', 'Verify on mainnet')}
         </button>
         {tx && (
@@ -329,7 +349,7 @@ function Specimen({ m, verify, copy, Avatar, usd, time }) {
         )}
         {receipt && <button onClick={() => download(receipt)}>{L('下载 JSON ↓', 'Save JSON ↓')}</button>}
       </div>
-      {network && <p role="status">{network}</p>}
+      {network && <p role="status">{network.text}</p>}
       <details>
         <summary>{L('存证详情与原件', 'Proof & original')}</summary>
         {tx && (

@@ -1,10 +1,10 @@
 import { currentWallet } from './auth.js'
 import { outcome, windowMs } from './settlement.js'
-import { inspectReceipt } from './receipt.js'
+import { inspectReceipt, checkFingerprint } from './receipt.js'
 export { outcome, windowMs }
 import { accountBytes, derive, validAddress } from './solana.js'
 import { createHash } from 'node:crypto'
-import { signSnapshot } from './seal.js'
+import { signSnapshot, signerInfo } from './seal.js'
 
 // https://github.com/pump-fun/pump-public-docs/blob/main/idl/pump.json
 const program = '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P'
@@ -55,21 +55,51 @@ export function createLeague(db, { projects, rpc, remote, now = Date.now }) {
     CREATE INDEX IF NOT EXISTS player_picks ON picks(player,created DESC);
     CREATE INDEX IF NOT EXISTS active_picks ON picks(lastCheck) WHERE result IS NULL;`)
   const pending = db.prepare(
-    'SELECT player,mint,pick FROM picks WHERE result IS NULL ORDER BY lastCheck LIMIT 500',
+    'SELECT player,mint,created,pick FROM picks WHERE result IS NULL ORDER BY lastCheck LIMIT 500',
   )
   const touch = db.prepare('UPDATE picks SET lastCheck=? WHERE player=? AND mint=? AND result IS NULL')
   const finish = db.prepare('UPDATE picks SET result=? WHERE player=? AND mint=? AND result IS NULL')
   const insert = db.prepare('INSERT OR IGNORE INTO picks(player,mint,created,pick) VALUES(?,?,?,?)')
   const existing = db.prepare('SELECT 1 FROM picks WHERE player=? AND mint=?')
-  const history = db.prepare(`SELECT json_extract(pick,'$.payload') AS payload,
-    json_extract(pick,'$.digest') AS digest, json_extract(result,'$.payload') AS result
-    FROM picks WHERE player=? ORDER BY created DESC,rowid DESC`)
-  const findReceipts = db.prepare('SELECT pick,result FROM picks WHERE player=? AND mint=?')
+  const history = db.prepare(
+    'SELECT mint,created,pick,result FROM picks WHERE player=? ORDER BY created DESC,rowid DESC',
+  )
+  const findReceipts = db.prepare('SELECT mint,created,pick,result FROM picks WHERE player=? AND mint=?')
+  // Only memoize verification of the entire serialized file. Never trust a digest
+  // taken from storage as a cache key, and never return mutable cached objects.
+  const checkedFiles = new Set()
+  function checkedFile(raw) {
+    if (typeof raw !== 'string') throw Error('判断凭证缺失')
+    const file = JSON.parse(raw)
+    const key = createHash('sha256').update(raw).digest('hex')
+    if (!checkedFiles.has(key)) {
+      const { fingerprint } = inspectReceipt(file)
+      checkFingerprint(fingerprint, signerInfo.fingerprint)
+      if (checkedFiles.size >= 512) checkedFiles.delete(checkedFiles.values().next().value)
+      checkedFiles.add(key)
+    }
+    return { file, s: JSON.parse(file.payload) }
+  }
+  function checkedRow(row, mint, withResult = true) {
+    if (!row || row.mint !== mint) throw Error('暂未找到这份凭证')
+    const pick = checkedFile(row.pick)
+    if (pick.s.kind !== 'league-pick' || pick.s.mint !== mint || pick.s.checked !== Number(row.created))
+      throw Error('判断记录与原件不符')
+    const result = withResult && row.result != null ? checkedFile(row.result) : null
+    if (
+      result &&
+      (result.s.kind !== 'league-result' ||
+        result.s.mint !== mint ||
+        result.s.prediction !== pick.file.digest)
+    )
+      throw Error('结算记录与判断不符')
+    return { pick, result }
+  }
   function list(player) {
     if (remote)
       return remote
         .query(
-          "select pick::jsonb->>'payload' payload,pick::jsonb->>'digest' digest,result::jsonb->>'payload' result,reason from mp.picks where player=$1 order by created desc,mint",
+          'select mint,created,pick,result,reason from mp.picks where player=$1 order by created desc,mint',
           [player],
         )
         .then((r) => format(r.rows))
@@ -77,8 +107,8 @@ export function createLeague(db, { projects, rpc, remote, now = Date.now }) {
   }
   function format(rows) {
     return rows.map((row) => {
-      const { payload, digest, result } = row
-      const { symbol, mint, checked, deadline, choice, start } = JSON.parse(payload)
+      const { pick, result } = checkedRow(row, row.mint)
+      const { symbol, mint, checked, deadline, choice, start } = pick.s
       return {
         reason: row.reason,
         symbol,
@@ -87,29 +117,23 @@ export function createLeague(db, { projects, rpc, remote, now = Date.now }) {
         deadline,
         choice,
         start,
-        digest,
-        result: result ? JSON.parse(result) : null,
+        digest: pick.file.digest,
+        result: result?.s ?? null,
       }
     })
   }
   function receipt(player, mint, kind) {
+    function read(row) {
+      if (!['pick', 'result'].includes(kind)) throw Error('未知凭证类型')
+      const value = checkedRow(row, mint, kind === 'result')[kind]
+      if (!value) throw Error('暂未找到这份凭证')
+      return value.file
+    }
     if (remote)
       return remote
-        .query('select pick,result from mp.picks where player=$1 and mint=$2', [player, mint])
-        .then((r) => verify(r.rows[0], mint, kind))
-    return verify(findReceipts.get(player, mint), mint, kind)
-  }
-  function verify(row, mint, kind) {
-    if (!row || !['pick', 'result'].includes(kind) || !row[kind]) throw Error('暂未找到这份凭证')
-    const r = JSON.parse(row[kind])
-    const { snapshot } = inspectReceipt(r)
-    if (
-      snapshot.mint !== mint ||
-      snapshot.kind !== 'league-' + kind ||
-      (kind === 'result' && snapshot.prediction !== JSON.parse(row.pick).digest)
-    )
-      throw Error('记录不一致')
-    return r
+        .query('select mint,created,pick,result from mp.picks where player=$1 and mint=$2', [player, mint])
+        .then((r) => read(r.rows[0]))
+    return read(findReceipts.get(player, mint))
   }
   async function submit(player, mint, choice, reason = '') {
     if (typeof choice !== 'boolean' || !validAddress(mint)) throw Error('请选择一个有效的挑战')
@@ -153,7 +177,7 @@ export function createLeague(db, { projects, rpc, remote, now = Date.now }) {
     const rows = remote
       ? (
           await remote.query(
-            'select player,mint,pick from mp.picks where result is null order by lastcheck limit 500',
+            'select player,mint,created,pick from mp.picks where result is null order by lastcheck limit 500',
           )
         ).rows
       : pending.all()
@@ -183,7 +207,7 @@ export function createLeague(db, { projects, rpc, remote, now = Date.now }) {
       const status = outcome(pick, sample)
       if (status) {
         try {
-          inspectReceipt(saved)
+          checkedRow(row, row.mint, false)
         } catch {
           console.warn('跳过无法通过签名核对的历史判断')
           continue

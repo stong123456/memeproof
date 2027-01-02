@@ -126,7 +126,7 @@ async function collect(id,rpc){
          if(!t?.full_text||t.user?.screen_name?.toLowerCase()!==a.handle.toLowerCase()||t.retweeted_status||t.is_quote_status||!(/^\d{10,22}$/).test(t.id_str))continue
          posts.push({text:t.full_text,source:'https://x.com/'+a.handle+'/status/'+t.id_str,primary:true,date:t.created_at})
        }
-     }catch{}
+     }catch { /* Ignore unavailable posts, never infer a claim. */ }
    }
  }
  const candidates=parsePromises(description,source)

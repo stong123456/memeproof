@@ -2,7 +2,7 @@ import { Cards, PassportData, pin } from './Cards.jsx'
 import { L } from './locale.js'
 import React, { useState, useEffect } from 'react'
 import { Anchor } from './Background.jsx'
-import { inspectReceipt, checkFingerprint } from './receipt.js'
+import { inspectReceipt, checkFingerprint, hashText } from './receipt.js'
 import { safeLink } from './links.js'
 import { Bell, Fingerprint, ShieldCheck } from 'lucide-react'
 import './intel.css'
@@ -36,7 +36,9 @@ function Proof({ path, wallet, verify, label }) {
           ? s.kind !== 'native' || s.token !== path.slice(9).toLowerCase()
           : path.startsWith('dna?')
             ? s.kind !== 'dna' || s.mint !== path.slice(6)
-            : s.kind !== (path === 'alertproof' ? 'alerts' : 'passport')
+            : path === 'alertproof'
+              ? s.kind !== 'alerts'
+              : s.kind !== 'passport' || s.account !== hashText('wallet:196:' + wallet).slice(2)
       )
         throw Error('快照类型不匹配')
       set({ s, receipt })

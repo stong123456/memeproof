@@ -1,4 +1,4 @@
-import { issuer } from './specimens.js'
+import { pin } from './client-pin.js'
 import { L } from './locale.js'
 import React, { useEffect, useRef, useState } from 'react'
 import { CheckCircle2, Link2, LoaderCircle, Search } from 'lucide-react'
@@ -32,9 +32,6 @@ export function PublicProof({ receipt, record, setRecord }) {
   const [busy, spin] = useState(false)
   const [error, fail] = useState('')
   const serial = useRef(0)
-  const pin =
-    import.meta.env.VITE_MEMEPROOF_TRUSTED_FINGERPRINT ||
-    (location.hostname === 'memeproof.fun' ? issuer : '')
   async function search(e) {
     e?.preventDefault()
     const current = ++serial.current
@@ -61,11 +58,11 @@ export function PublicProof({ receipt, record, setRecord }) {
       if (current === serial.current) spin(false)
     }
   }
-  useEffect(() => {
+  const initialSearch = React.useEffectEvent(() => {
     if (tx) search()
-    return () => {
-      serial.current++
-    }
+  })
+  useEffect(() => {
+    initialSearch()
   }, [])
   return (
     <div className="chain-check public-proof">

@@ -59,7 +59,7 @@ export async function candles(q,lookup){
         const data=await read(prefix+'pools/'+pool+'/ohlcv/'+period+'?aggregate=1&limit=48')
         const bars=parseBars(data,id)
         if(bars.length)return {bars,pool,at:Date.now(),network,id,period}
-      }catch{}
+      }catch { /* Try the next pool. */ }
     }
     return {bars:[]}
   })().catch(()=>({bars:[]})).then(async result=>{

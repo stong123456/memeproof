@@ -1,3 +1,4 @@
+import { loginMessage } from './auth-message.js'
 import { randomBytes } from 'node:crypto'
 import { getAddress, verifyMessage } from 'ethers'
 
@@ -38,7 +39,7 @@ export async function auth(req,res,send){
  if(b.chainId!==196)throw Error()
  if(b.action==='challenge'){
  const nonce=random(),now=Date.now(),until=now+300000
- const message=[host+' wants you to sign in with your Ethereum account:',address,'','Sign in to MemeProof on X Layer. No transaction or token approval.','','URI: '+origin,'Version: 1','Chain ID: 196','Nonce: '+nonce,'Issued At: '+new Date(now).toISOString(),'Expiration Time: '+new Date(until).toISOString()].join('\n')
+ const message=loginMessage(origin,address,nonce,now)
  put(challenges,nonce,{address,message,host,until})
  return send(200,{nonce,message})
  }

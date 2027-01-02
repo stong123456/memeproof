@@ -2,18 +2,11 @@ import React, { useState, useEffect } from 'react'
 import { Download, Link2, CheckCircle2, ShieldCheck, Share2 } from 'lucide-react'
 import { L, en, stamp } from './locale.js'
 import { badges, subject, ixgDigest, trustedSnapshot, checkIxg } from './proof-model.js'
-import { issuer } from './specimens.js'
+import { pin } from './client-pin.js'
 import { loadText } from './storage.js'
 import { download } from './Verifier.jsx'
 
-// Only loopback development servers may provide an ephemeral local signer.
-export const pin =
-  import.meta.env.VITE_MEMEPROOF_TRUSTED_FINGERPRINT ||
-  (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
-    ? await readFile('/api/signer')
-        .then((v) => v.fingerprint)
-        .catch(() => issuer)
-    : issuer)
+export { pin }
 export async function readFile(path) {
   const r = await fetch(path, { signal: AbortSignal.timeout(18000), redirect: 'error' })
   if (!r.ok) throw Error()

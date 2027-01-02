@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 async function call(wallet, body) {
   const r = await fetch('/api/sync', {
@@ -16,7 +16,10 @@ export function useProfile(wallet, guest, notify) {
   const [error, fail] = useState('')
   const lock = useRef(false)
   const generation = useRef(0)
-  async function refresh() {
+  const invalidate = useCallback(() => {
+    generation.current++
+  }, [])
+  const refresh = useCallback(async () => {
     if (!wallet || lock.current) return
     const turn = ++generation.current
     try {
@@ -31,7 +34,7 @@ export function useProfile(wallet, guest, notify) {
         fail(e.status ? e.message : '同步失败，网络恢复后重试')
       }
     }
-  }
+  }, [wallet])
   useEffect(() => {
     set(null)
     fail('')
@@ -41,11 +44,11 @@ export function useProfile(wallet, guest, notify) {
     const timer = setInterval(refresh, 60000)
     window.addEventListener('focus', refresh)
     return () => {
-      generation.current++
+      invalidate()
       clearInterval(timer)
       window.removeEventListener('focus', refresh)
     }
-  }, [wallet])
+  }, [wallet, refresh, invalidate])
   const profile = wallet === null ? guest : wallet && cloud?.wallet === wallet ? cloud : null
   async function save(changes) {
     if (!profile || lock.current) {

@@ -33,6 +33,10 @@ export function validateVersions(files, id, pin) {
       s.section !== 'profile-version' ||
       s.kind !== 'statement' ||
       subject(s) !== id ||
+      (id.startsWith('0x') ? s.chain !== 196 || s.mint !== undefined : s.token !== undefined) ||
+      (s.version === 1
+        ? s.previous !== null
+        : typeof s.previous !== 'string' || !/^0x[a-f0-9]{64}$/.test(s.previous)) ||
       typeof s.description !== 'string' ||
       !Number.isSafeInteger(s.version) ||
       s.version < 1 ||
@@ -40,7 +44,7 @@ export function validateVersions(files, id, pin) {
       (previous &&
         (s.previous !== previous.digest ||
           s.version !== previous.s.version + 1 ||
-          s.checked < previous.s.checked))
+          s.checked <= previous.s.checked))
     )
       throw Error('Invalid history')
     previous = { digest: file.digest, s, file }

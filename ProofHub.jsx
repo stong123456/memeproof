@@ -7,7 +7,6 @@ import {
   ArrowUpRight,
   ArrowRight,
   RotateCcw,
-  ShieldCheck,
   ScanLine,
   LoaderCircle,
 } from 'lucide-react'

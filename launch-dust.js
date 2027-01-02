@@ -1,7 +1,7 @@
 import {initialize,manager,pad} from './fingerprint.js'
 const transfer='0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef'
 const modify='0xf208f4912782fd25c7f114ca3723a2d5dd6f3bcc3ac8db5af63baa85f711d5ec'
-const z=pad('0x0'),dead=pad('0xdead')
+const z=pad('0x0')
 export function launchDust(token,logs,burn){
  const actor=burn.topics[1],asset=pad(token)
  const before=logs.slice(0,logs.indexOf(burn))

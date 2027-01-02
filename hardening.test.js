@@ -237,3 +237,29 @@ test('wallet uses live estimates without fixed gas, markups or static fee caps',
     assert.equal(BigInt(sent.maxPriorityFeePerGas), BigInt(price) - 0x1312d00n)
   }
 })
+test('market traffic cannot exhaust wallet session and logout capacity', async () => {
+  const handle = apiHandler({ api: () => ({}) })
+  const origin =
+    process.env.MEMEPROOF_ORIGIN ||
+    (process.env.RENDER_SERVICE_ID || process.env.RENDER === 'true'
+      ? 'https://memeproof.fun'
+      : 'http://localhost')
+  async function send(url, method = 'GET') {
+    const req = {
+      url,
+      method,
+      headers: { host: new URL(origin).host, origin, 'content-type': 'application/json' },
+      socket: { remoteAddress: '127.0.0.1' },
+      async *[Symbol.asyncIterator]() {
+        yield Buffer.from('{"action":"logout"}')
+      },
+    }
+    const res = { setHeader() {}, end() {} }
+    await handle(req, res)
+    return res.statusCode
+  }
+  for (let i = 0; i < 20; i++) assert.equal(await send('/report?q=' + mint), 200)
+  assert.equal(await send('/report?q=' + mint), 429)
+  assert.equal(await send('/auth'), 200)
+  assert.equal(await send('/auth', 'POST'), 200)
+})

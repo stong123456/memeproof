@@ -1,3 +1,4 @@
+import {pin} from './client-pin.js'
 import React,{useState,useEffect} from 'react'
 import {WalletCards} from 'lucide-react'
 import {inspectReceipt,checkFingerprint} from './receipt.js'
@@ -13,7 +14,7 @@ export function Funds({id,get,verify}){
    try{
     const receipt=await get('funds?q='+id)
     const {snapshot:s,fingerprint}=inspectReceipt(receipt)
-    checkFingerprint(fingerprint,import.meta.env.VITE_MEMEPROOF_TRUSTED_FINGERPRINT||(location.hostname==='memeproof.fun'?'0x1717cb40ad17c5243d66c37a9ccf2f11198500a50d5f07c59df4d19ccd7594a9':''))
+    checkFingerprint(fingerprint,pin)
     if(s.section!=='funds'||s.chain!==196||s.token!==id.toLowerCase())throw Error()
     if(!stop){set({s,receipt});fail(false)}
    }catch{if(!stop)fail(true)}

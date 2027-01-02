@@ -1,3 +1,4 @@
+import { isAddress as isSolana } from '@solana/addresses'
 import {tr} from './locale.js'
 import {ActivityBoard} from './ActivityBoard.jsx'
 import {WalletNetwork} from './WalletNetwork.jsx'
@@ -34,8 +35,6 @@ import {
   ExternalLink,
   RefreshCw,
   X,
-  Check,
-  ChevronRight,
   Share2,
   BookmarkPlus,
 } from 'lucide-react'
@@ -221,6 +220,12 @@ function App() {
   const [routeKey,setRouteKey]=state(location.hash)
   const [wallet, session] = state(undefined)
   const [verifying, verify] = state(null)
+  const previousWallet = React.useRef(wallet)
+  effect(() => {
+    if (previousWallet.current !== undefined && previousWallet.current !== wallet)
+      verify(file => file === true ? file : null)
+    previousWallet.current = wallet
+  }, [wallet])
   const [looking, lookup] = state(false)
   const searchId = React.useRef(0)
   const [db, set] = state({}),
@@ -313,7 +318,12 @@ function App() {
     return ()=>{cancelled=true}
   },[selected?.id,selected?.archive])
   const [quoteRef,quote]=useMarket(selected?.id,!!selected && !selected.archive,true)
+  function cancelSearch() {
+    searchId.current++
+    lookup(false)
+  }
   function open(token){
+    if(token) cancelSearch()
     if(token?.id?.startsWith('0x'))token={...token,id:token.id.toLowerCase()}
     if(token?.id && !token.archive && /^(0x[a-fA-F0-9]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/.test(token.id)){
       if(location.pathname!==tokenPath(token.id)) history.pushState({detail:true},'',tokenPath(token.id))
@@ -324,16 +334,24 @@ function App() {
     }
     selectToken(token)
   }
+  const restoreSearch = React.useEffectEvent(() => {
+    const term=history.state?.term
+    if (location.hash !== '#search' || typeof term !== 'string' || !term) return false
+    type(term)
+    runSearch(term, false)
+    return true
+  })
   effect(()=>{
     const pop=()=>{
+      cancelSearch()
       const token=fromPath()
       selectToken(token)
       if (!token) {
         setRouteKey(location.hash)
         const route=screen(location.hash)
-        go(history.state?.search ? '搜索结果' : route.page)
+        if (!restoreSearch()) go(route.page)
         setBoard(route.board)
-        verify(location.hash==='#verify' ? true : null)
+        verify(location.hash==='#verify'||new URLSearchParams(location.search).has('tx') ? true : null)
       }
     }
     window.addEventListener('popstate',pop)
@@ -345,13 +363,13 @@ function App() {
     const next='/' + (slug ? '#'+slug : '')
     if (location.pathname + location.search + location.hash !== next || history.state?.search) history.pushState(null,'',next)
     setBoard(tab)
-    searchId.current++
-    lookup(false)
+    cancelSearch()
     go(p)
     open(null)
     window.scrollTo(0, 0)
   }
   effect(() => {
+    if (restoreSearch()) return
     const id = fromPath()?null:new URLSearchParams(location.search).get('project')
     if (id && /^(0x[a-fA-F0-9]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/.test(id)) {
       type(id)
@@ -373,6 +391,9 @@ function App() {
       say('请输入名称或地址')
       return
     }
+    return runSearch(term, true)
+  }
+  async function runSearch(term, push) {
     const current = ++searchId.current
     lookup(true)
     try {
@@ -383,22 +404,19 @@ function App() {
         open(match[0])
         return
       }
-      if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(term)) {
-        try {
-          const a = await get('claims?q=' + term)
-          if (current !== searchId.current) return
-          if (a.id) {
-            open(a)
-            return
-          }
-        } catch {}
+      // Opening an exact address must not depend on an indexed liquidity pool.
+      const evm = /^0x[0-9a-f]{40}$/i.test(term)
+      if (evm || (term.length <= 44 && isSolana(term))) {
+        const id = evm ? term.toLowerCase() : term
+        open({id, shared:true, symbol:short(id), chain:evm?'X Layer':'Solana'})
+        return
       }
       const found =
         term.length > 30
           ? []
           : all.filter((p) => (p.symbol + ' ' + p.name).toLowerCase().includes(term.toLowerCase()))
       if (current !== searchId.current) return
-      history.pushState({search:true},'', '/#search')
+      if (push) history.pushState({search:true,term},'', '/#search')
       go('搜索结果')
       open(null)
       show(null)
@@ -613,7 +631,10 @@ function App() {
       <div className={'row title'+(page==='发现'?' mr-heading':'')}>
         {page === 'MemeLeague' ? <Trophy /> : page === 'CTO Watch' ? <Users /> : <Compass />}
         <h2>{page === '发现' ? 'MemeRadar' : tr(page)}</h2>
-        <button aria-label={L("刷新数据","Refresh")} onClick={refresh} disabled={busy}>
+        <button aria-label={L("刷新数据","Refresh")} onClick={()=>{
+          refresh()
+          if(page==='搜索结果'&&history.state?.term)runSearch(history.state.term,false)
+        }} disabled={busy || looking}>
           <RefreshCw size={17} className={busy ? 'spin' : ''} />
         </button>
       </div>
@@ -732,7 +753,7 @@ function App() {
                   <p>{L("联合曲线 ","Bonding curve ")}{p.complete ? L("已完成","Complete") : L("尚未完成","Incomplete")} · 最近交易 {time(p.time)}
                   </p>
                 )}
-                {p.creator && <p>{L("创建者　","Creator　")}{p.creator}</p>}
+                {p.creator && <p>{L("创建者 ","Creator ")}{p.creator}</p>}
                 <div className="links">
                   <Chart p={p} detail />
                   {p.id.startsWith('0x') && <Ecosystem />}
@@ -777,7 +798,7 @@ function App() {
                       <a href={safe(n.url) ? n.url : undefined} target="_blank" rel="noreferrer">
                         原文 ↗
                       </a>
-                      　<button onClick={() => write(notes.filter((x) => x.at !== n.at))}>移除</button>
+                       <button onClick={() => write(notes.filter((x) => x.at !== n.at))}>移除</button>
                     </div>
                   ))}
                 <form

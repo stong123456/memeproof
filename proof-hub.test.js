@@ -62,6 +62,14 @@ test('version history ignores missing sources, unrelated addresses, identical te
     assert.equal(candidateVersions({ ...data, ...change }, files), files)
   const more = candidateVersions({ ...data, description: 'new', checked: 18 }, files)
   const list = validateVersions(more, ixgId, pin)
+  assert.throws(() =>
+    validateVersions([signSnapshot({ ...list[0].s, previous: list[1].digest })], ixgId, pin),
+  )
+  assert.throws(() => validateVersions([signSnapshot({ ...list[1].s, previous: null })], ixgId, pin))
+  assert.throws(() =>
+    validateVersions([...files, signSnapshot({ ...list[1].s, checked: list[0].s.checked })], ixgId, pin),
+  )
+  assert.equal(validateVersions(more.slice(1), ixgId, pin).length, 1)
   assert.equal(list.length, 2)
   assert.equal(list[1].s.previous, list[0].digest)
   assert.equal(list[1].s.version, 2)

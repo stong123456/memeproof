@@ -130,7 +130,7 @@ export function tracker(api) {
         }
         record(p)
         list.push(p)
-      } catch {}
+      } catch { /* Skip this unavailable source and continue scanning. */ }
     }
     const rows = status.all(),
       ids = new Set()
@@ -172,7 +172,7 @@ export function tracker(api) {
         failed = false
       try {
         p = (await api('pump')).find((x) => x.id === id)
-      } catch {}
+      } catch { /* Fall back to the direct token lookup below. */ }
       if (!p)
         try {
           const x = await fromPage(id)

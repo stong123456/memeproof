@@ -39,7 +39,7 @@ async function collect(p, a) {
       })
       if (String(t.tweetID) === id && t.user_screen_name?.toLowerCase() === handle.toLowerCase() && t.text)
         posts.push({ id, text: t.text, date: t.date })
-    } catch {}
+    } catch { /* An unavailable post is not evidence. */ }
   }
   if (process.env.TWITTER_TOKEN && process.env.ENABLE_PAID_X === 'yes') {
     try {

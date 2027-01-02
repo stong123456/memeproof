@@ -9,7 +9,7 @@ export function saveJson(path, data) {
   } catch (error) {
     try {
       unlinkSync(temp)
-    } catch {}
+    } catch { /* Preserve the original write error if cleanup also fails. */ }
     throw error
   }
 }

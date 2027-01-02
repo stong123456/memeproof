@@ -155,7 +155,7 @@ async function scan(api, row) {
           source: u,
         })
       } else await response.body?.cancel()
-    } catch {}
+    } catch { /* Keep unconfirmed references out of the observed evidence. */ }
   }
   await pool.query('update mp.observations set body=$2 where mint=$1 and scanned=$3', [
     row.mint,

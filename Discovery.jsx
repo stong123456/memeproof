@@ -33,7 +33,7 @@ import {
   thresholds,
   walletRows,
 } from './discovery-model.js'
-import { issuer } from './specimens.js'
+import { feedPin } from './client-pin.js'
 import './discovery.css'
 
 const short = (id) => id.slice(0, 5) + '…' + id.slice(-4)
@@ -292,7 +292,7 @@ export function Discovery({ db, errors, saved, busy, Avatar, open, star, copy, g
   const activity = useMemo(() => {
     if (!db.wallets || errors.wallets) return null
     try {
-      return walletRows(db.wallets, import.meta.env.VITE_MEMEPROOF_TRUSTED_FINGERPRINT || issuer)
+      return walletRows(db.wallets, feedPin)
     } catch {
       return null
     }

@@ -1,3 +1,4 @@
+import { pin as trusted } from './client-pin.js'
 import { ShareProof } from './PublicProof.jsx'
 import { proofFields } from './receipt.js'
 import { requestDeployment, checkedDeployment, isTxHash } from './wallet.js'
@@ -52,7 +53,7 @@ export function Background({ open }) {
       ) : (
         <details>
           <summary>
-            创建钱包监控 · {error ? '读取失败' : Date.now() - s.pulse < 45000 ? '运行中' : '等待心跳'}　
+            创建钱包监控 · {error ? '读取失败' : Date.now() - s.pulse < 45000 ? '运行中' : '等待心跳'}{' '}
             {total('parsed')} / {total('total')} 笔已解析
           </summary>
           <p>
@@ -137,7 +138,6 @@ export function Background({ open }) {
 }
 export function Anchor({ receipt, pin, onConfirmed }) {
   const sending = React.useRef(false)
-  const trusted = import.meta.env.VITE_MEMEPROOF_TRUSTED_FINGERPRINT
   const key = 'memeproof:tx:' + receipt.digest
   const [a, set] = useState(null),
     [busy, spin] = useState(false),
@@ -162,7 +162,9 @@ export function Anchor({ receipt, pin, onConfirmed }) {
         result.addr &&
         (!/^0x[0-9a-f]{40}$/i.test(result.addr) ||
           !isTxHash(result.txid) ||
-          !Number.isSafeInteger(result.block))
+          !Number.isSafeInteger(result.block) ||
+          result.block <= 0 ||
+          result.pending)
       )
         throw Error('无有效部署回执')
       if (result.data) checkedDeployment(receipt, result, trusted)
@@ -174,18 +176,23 @@ export function Anchor({ receipt, pin, onConfirmed }) {
       spin(false)
     }
   }
+  const recheck = React.useEffectEvent((hash) => check(hash))
   useEffect(() => {
-    if (tx) check(tx)
+    let live = true
+    if (tx) recheck(tx)
     else
       query('stored?q=' + receipt.digest)
         .then((result) => {
-          if (isTxHash(result.txid)) save(result.txid)
+          if (live && isTxHash(result.txid)) save(result.txid)
         })
         .catch(() => {})
-  }, [tx])
+    return () => {
+      live = false
+    }
+  }, [tx, receipt.digest])
   useEffect(() => {
     if (!a?.pending) return
-    const timer = setTimeout(() => check(a.txid), 10000)
+    const timer = setTimeout(() => recheck(a.txid), 10000)
     return () => clearTimeout(timer)
   }, [a])
   async function send() {
@@ -217,7 +224,7 @@ export function Anchor({ receipt, pin, onConfirmed }) {
             {a.txid} ↗
           </a>
           {a.addr}
-          <ShareProof txid={a.txid}/>
+          <ShareProof txid={a.txid} />
         </p>
       ) : (
         <>

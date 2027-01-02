@@ -42,6 +42,7 @@ export function inspectPublic(data, txid) {
   if (
     !isTxHash(txid) ||
     anchor?.txid !== txid ||
+    anchor.pending ||
     !Number.isSafeInteger(anchor.block) ||
     anchor.block <= 0 ||
     !Number.isSafeInteger(height) ||

@@ -1,5 +1,6 @@
 import { L } from './locale.js'
-import { issuer } from './specimens.js'
+import { verifiedBlock } from './specimens.js'
+import { pin as trusted } from './client-pin.js'
 import { PublicProof, ShareProof } from './PublicProof.jsx'
 import { decisions } from './passport.js'
 import React, { useRef, useState } from 'react'
@@ -36,9 +37,6 @@ function Result({ file, receipt, snapshot, fingerprint }) {
     if (error || result) outcome.current?.scrollIntoView({ block: 'nearest' })
   }, [result, error])
   const [expanded, expand] = useState(false)
-  const trusted =
-    import.meta.env.VITE_MEMEPROOF_TRUSTED_FINGERPRINT ||
-    (location.hostname === 'memeproof.fun' ? issuer : '')
   const mint = typeof snapshot.mint === 'string' && sol.test(snapshot.mint) && snapshot.mint
   const claims = Array.isArray(snapshot.claims) ? snapshot.claims.slice(0, 15) : []
   async function recheck(e) {
@@ -56,7 +54,8 @@ function Result({ file, receipt, snapshot, fingerprint }) {
         signal: AbortSignal.timeout(40000),
       })
       const data = await response.json()
-      if (!response.ok || data.chain !== 196 || !data.height) throw Error(data.error || '节点暂不可用')
+      if (!response.ok) throw Error(data.error || '节点暂不可用')
+      verifiedBlock(data, body.txid ? { txid: body.txid } : null)
       setResult(data)
     } catch (err) {
       fail(err.message)
@@ -295,12 +294,13 @@ export default function Verifier({ initial, close }) {
       if (token === serial.current) spin(false)
     }
   }
+  const inspectInitial = React.useEffectEvent(() => inspect())
   React.useEffect(() => {
     const el = dialog.current
     el.showModal()
-    if (initial) inspect()
+    if (initial) inspectInitial()
     return () => el.close()
-  }, [])
+  }, [initial])
   return (
     <dialog
       className="verifier"

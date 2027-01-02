@@ -149,3 +149,30 @@ test('inconsistent stored judgment cannot produce a signed result', async () => 
   assert.throws(() => league.receipt('a', mint, 'pick'))
   assert.throws(() => league.receipt('a', mint, 'result'))
 })
+
+test('passport input verifies both stored files and binds them to the mint before scoring', async () => {
+  const { league, state, db } = setup()
+  await league.submit('a', mint, true)
+  Object.assign(state, { complete: true, time: epoch + 60000, now: epoch + 63000, slot: 15 })
+  await league.tick()
+  const result = league.receipt('a', mint, 'result')
+  assert.equal(league.list('a')[0].result.status, 'hit')
+  db.prepare('UPDATE picks SET result=?').run(
+    JSON.stringify({ ...result, payload: result.payload.replace('"hit"', '"miss"') }),
+  )
+  assert.throws(() => league.list('a'))
+  db.prepare('UPDATE picks SET result=?,mint=?').run(JSON.stringify(result), address)
+  assert.throws(() => league.list('a'))
+})
+
+test('a result cannot certify an altered original, even when the stored digest is untouched', async () => {
+  const { league, state, db } = setup()
+  await league.submit('a', mint, true)
+  Object.assign(state, { complete: true, time: epoch + 60000, now: epoch + 63000, slot: 15 })
+  await league.tick()
+  const pick = league.receipt('a', mint, 'pick')
+  pick.payload = pick.payload.replace('"choice":true', '"choice":false')
+  db.prepare('UPDATE picks SET pick=?').run(JSON.stringify(pick))
+  assert.throws(() => league.receipt('a', mint, 'result'))
+  assert.throws(() => league.list('a'))
+})
