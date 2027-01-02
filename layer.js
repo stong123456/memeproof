@@ -140,7 +140,8 @@ async function collect(id,rpc){
    }
  }
  const previous=pool?await pool.query('select body from mp.observations where mint=$1',[id]).catch(()=>null):null
- const earlier=previous?.rows[0]?.body?.claims||[]
+ const indexed=pool?await pool.query("select claim from mp.flow_history where mint=$1 order by at_ms desc limit 12",[id]).catch(()=>null):null
+ const earlier=[...(previous?.rows[0]?.body?.claims||[]),...(indexed?.rows||[]).map(r=>r.claim)]
  for(const c of candidates){
    c.firstSeen=earlier.find(x=>x.source===c.source&&x.quote===c.quote&&x.kind===c.kind)?.firstSeen??Date.now()
  }

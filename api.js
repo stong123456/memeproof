@@ -1,4 +1,5 @@
-import {indexFlows} from './flow-history.js'
+import {protocolTick} from './protocol-index.js'
+import {archive,indexFlows} from './flow-history.js'
 import {buybacks} from './buybacks.js'
 import {universe} from './universe.js'
 import { browse, remember } from './library.js'
@@ -247,7 +248,10 @@ export function startApi(server, local = false) {
     rpc: solana,
   })
   if (accountPool) {
-    const scanHistory=()=>indexFlows(accountPool,rpc).catch(()=>console.warn('History scan will retry'))
+    const scanHistory=()=>{
+      protocolTick(accountPool,rpc,archive).catch(err=>console.warn('Index pending',err.code))
+      return indexFlows(accountPool,rpc).catch(()=>console.warn('History scan will retry'))
+    }
     const backfill=setInterval(scanHistory,60000)
     backfill.unref()
     server?.once('close',()=>clearInterval(backfill))
@@ -257,6 +261,10 @@ export function startApi(server, local = false) {
       const {rows,hits}=await universe(rpc)
       const ids=rows.length?rows.map(p=>p.id):['0x1ec639bd0da5b45b63f2939fc9b9bf3c36aa98bb']
       const i=index++
+      if(i%3===0){
+        const result=await accountPool.query("select p.mint from mp.chain_projects p left join mp.observations o on o.mint=p.mint where p.verified and not exists(select 1 from jsonb_array_elements(o.body->'claims') c where c->>'txid'=p.example) order by p.last_block desc limit 5").catch(()=>null)
+        if(result?.rows.length)return api('layer',result.rows[(i/3)%result.rows.length].mint)
+      }
       const token=i%4===3&&hits.length?hits[Math.floor(i/4)%hits.length].id:ids[(i-Math.floor(i/4))%ids.length]
       await api('layer',token)
     }

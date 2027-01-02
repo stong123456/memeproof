@@ -86,7 +86,7 @@ export async function reconcile(f,tx,height,rpc){
  if(a!==gap||currency!==0n||total!==a+x+y)return f
  return {...f,reconciled:true,sourceTx:src,sourceBlock:n,carry:formatUnits(gap,18),method:'早期分配 #'+n+' 留存 '+formatUnits(gap,18)+' OKB，与回购前余额及本次差额一致，回购区块结束余额为零。按区块净额核对，未追踪区块内所有内部调用。'}
 }
-export function detect(token,logs,decimals){
+export function detect(token,logs,decimals,profile){
  const burns=logs.filter(l=>l.address===token&&l.topics[0]===transfer&&l.topics[2]===dead&&l.topics.length===3&&words(l).length===1)
  if(burns.length!==1)return
  const burn=burns[0],out=words(burn)[0],from='0x'+burn.topics[1].slice(-40)
@@ -110,12 +110,12 @@ export function detect(token,logs,decimals){
   const entry=(a,b,n)=>find(manager,credit,l=>l.topics[1]===a&&l.topics[2]===b&&l.topics[3]===zero&&words(l)[0]===BigInt(hook)&&words(l)[1]===n)
   if(s.topics[2]===pad(hook)&&words(end)[0]===cost&&words(end)[1]===out&&words(end)[3]===BigInt(hook)&&gross>0n&&parts.length===4&&parts.reduce((a,b)=>a+b,0n)===gross&&entry(zero,pad(hook),gross)&&entry(pad(hook),zero,cost))
    return {...base,kind:'钩子回购转黑洞',gross:formatUnits(gross,18),input:formatUnits(cost,18),method:'同池手续费分配、钩子扣账、兑换和转黑洞金额已核对。扣账可能来自累计余额，未验证各期归属。'}
-  const h='0xe6962a9523ae386c231b195892f0c6cd478ae8ec',router=routers[token]||'0xd8add5a1efd70607543d5df52eda2161d33f353e'
+  const h='0xe6962a9523ae386c231b195892f0c6cd478ae8ec',router=profile?.router||routers[token]||'0xd8add5a1efd70607543d5df52eda2161d33f353e'
   const trade=find(h,'0xb426285c5b5aff19571e1707b119c178944655900009a5fd682c1332860d10ec',l=>l.topics[1]===pad(token))
   const [actor,side,input,bought,a,b]=words(trade)
   const final=find(router,'0xcc9fb7682a64c3b74bb456f1c50559e6cd256a523872d739d52334f81b711b23',l=>l.topics[1]===pad(token)&&l.topics[2]===zero)
   if(actor===BigInt(router)&&side===1n&&bought===out&&input===cost+a+b&&s.topics[2]===pad(router)&&words(final)[0]===input&&words(final)[1]===out)
-   return {...base,kind:'路由回购转黑洞',input:formatUnits(input,18),method:'路由支出与净兑换额、两项费用合计一致，兑换所得等量转入黑洞。未核实上游资金来源。'}
+   return {...base,profile,kind:'路由回购转黑洞',input:formatUnits(input,18),method:'路由支出与净兑换额、两项费用合计一致，兑换所得等量转入黑洞。未核实上游资金来源。'}
   return {...base,kind:'兑换后转黑洞',method:'兑换输出与转黑洞数量相符，未核实发起方及回购用途。'}
  }
  const hook='0xf7f1e3c61d1e1cbd513628689498353c693a03a0'
