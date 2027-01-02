@@ -68,6 +68,18 @@ export function parseMove(l){
  if(type===trade&&b!=null&&[0n,1n].includes(side)&&amount>0n&&qty>0n)
   return {...base,kind:side?'in':'out',amount:String(a+b),tokens:String(qty)}
 }
+async function recentIssuers(pool,rpc){
+ const {rows}=await pool.query(`select p.mint,p.example,max(m.height) latest from mp.fund_moves m
+  join mp.chain_projects p using(mint) left join mp.fund_roles r using(mint)
+  where m.kind='out' and p.family='Xeno · 工厂发行' and m.height>p.first_block and r.mint is null
+  group by p.mint,p.example order by latest desc limit 8`)
+ for(const {mint,example} of rows){
+  const r=await rpc('eth_getTransactionReceipt',[example])
+  if(!r||r.transactionHash!==example)continue
+  const role=identity(mint,r)
+  await pool.query('insert into mp.fund_roles(mint,issuer,launch_tx,pool_id,venue,born) values($1,$2,$3,$4,$5,$6) on conflict do nothing',[mint,role?.issuer,role?.launch_tx,role?.pool_id,role?.venue,role?.born])
+ }
+}
 async function roles(pool,rpc,head){
   const todo=await pool.query(`select h.mint from mp.flow_history h left join mp.fund_roles r using(mint)
    where r.mint is null and h.claim->>'buyback'='true' group by h.mint order by (h.mint=$1) desc,count(*) desc limit 2`,[ixg])
@@ -105,6 +117,7 @@ export async function trackFunds(pool,node){
   if(Number(await rpc('eth_chainId'))!==196)return
   const head=Number(await rpc('eth_blockNumber'))-12
   if(!Number.isSafeInteger(head)||head<1000)return
+  await recentIssuers(pool,rpc).catch(()=>console.warn('Recent issuer pending'))
   await confirm(pool,rpc).catch(()=>console.warn('Sale pending'))
   const discovery=roles(pool,rpc,head).catch(e=>console.warn('Roles pending',e.code))
   try{
