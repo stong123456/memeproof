@@ -40,7 +40,7 @@ export async function radar(pool){
  (select count(*) from events e join mp.flow_history h using(mint,txid) where e.done and (h.claim->>'buyback'='true' or h.claim->>'accounted'='true')) matched,
  (select count(distinct code_hash) from unresolved) unknown,
  (select json_agg(c order by n desc) from classified c) categories,
- (select json_agg(x) from (select g.*,s.actor,s.mint,s.txid from groups g join lateral (select actor,mint,txid from unresolved u where u.code_hash=g.code_hash and u.category=g.category and u.height=g.height limit 1) s on true order by g.height desc limit 10)x) samples,
+ (select json_agg(x) from (select g.*,s.actor,s.mint,s.txid from groups g join lateral (select actor,mint,txid from unresolved u where u.code_hash=g.code_hash and u.category=g.category and u.height=g.height limit 1) s on true order by g.n desc,g.height desc limit 10)x) samples,
  (select json_object_agg(name,height) from mp.flow_cursor where name in ('origin','history','protocolLive','protocolBack')) cursors,
  (select json_build_object('observed',count(*),'advanced',count(*) filter(where edge>prev),'last',max(updated),'edge',max(edge),'first',min(minute),'back',max(history)-min(history)) from progress) monitor`)
  cached=result

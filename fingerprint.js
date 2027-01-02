@@ -1,6 +1,7 @@
 import {sha256,keccak256,Interface} from 'ethers'
 const impl='0x5ce34faaa0d66d4433078ed657dc02836005d4b5'
 const implementationSha='0xceff58a6f6bd155ac36ca3fdffa9190258048d91ee487828aeb1ffb216eaf28f'
+const implementations=new Map([[impl,implementationSha],['0x9f9d2544e82fc2155a3b6265c28a4dc57707a30b','0x9e176f189063d43ee1c62349be38ecca1b3321ae078065bf2c582737a972a0f8']])
 export const factory='0xd8661274b6b7e4c576a18cbd797f7727d73608e4'
 export const manager='0x360e68faccca8ca495c1b759fd9eee466db9fb32'
 export const hook='0xe6962a9523ae386c231b195892f0c6cd478ae8ec'
@@ -9,7 +10,7 @@ export const pad=a=>'0x'+a.slice(2).padStart(64,'0')
 const zero=pad('0x0')
 export function cloneTarget(code,token){
  const m=/^0x363d3d373d3d3d363d73([a-f0-9]{40})5af43d82803e903d91602b57fd5bf3([a-f0-9]{64})$/.exec(code)
- return m&&'0x'+m[1]===impl&&'0x'+m[2]===pad(token)?impl:null
+ return m&&implementations.has('0x'+m[1])&&'0x'+m[2]===pad(token)?'0x'+m[1]:null
 }
 const erc=new Interface(['function symbol() view returns (string)','function decimals() view returns (uint8)'])
 export async function metadata(token,height,rpc){
@@ -22,13 +23,15 @@ export async function routerFingerprint(token,logs,height,rpc){
  const end=logs.find(l=>l.topics[0]===buyback&&l.topics[1]===pad(token)&&l.topics[2]===zero)
  if(!end)return
  const router=end.address
- const trade=logs.find(l=>l.address===hook&&l.topics[1]===pad(token)&&l.topics[0]==='0xb426285c5b5aff19571e1707b119c178944655900009a5fd682c1332860d10ec'&&l.data.slice(2,66)===pad(router).slice(2))
+ const alternate='0xf472f301b1a28d46efe520d14443d4029ceda8ec'
+ const trade=logs.find(l=>[hook,alternate].includes(l.address)&&l.topics[1]===pad(token)&&l.topics[0]==='0xb426285c5b5aff19571e1707b119c178944655900009a5fd682c1332860d10ec'&&l.data.slice(2,66)===pad(router).slice(2))
  if(!trade)return
  const code=await rpc('eth_getCode',[router,height])
- if(!cloneTarget(code,token))return
+ const impl=cloneTarget(code,token)
+ if(!impl||trade.address!==(impl==='0x9f9d2544e82fc2155a3b6265c28a4dc57707a30b'?alternate:hook))return
  const target=await rpc('eth_getCode',[impl,height])
- if(sha256(target)!==implementationSha)return
- return {family:'Xeno · 回购路由',router,implementation:impl,routerHash:keccak256(code),implementationHash:keccak256(target)}
+ if(sha256(target)!==implementations.get(impl))return
+ return {family:'Xeno · 回购路由',router,tradeHook:trade.address,implementation:impl,routerHash:keccak256(code),implementationHash:keccak256(target)}
 }
 
 const runtime=new Map([

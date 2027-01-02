@@ -76,7 +76,7 @@ export async function inspectTx(token,txid,rpc,capture){
    const route=detect(token,logs,Number(decimals),profile)
    if(route?.kind.startsWith('钩子')){
      const match=await runtimeProfile(route.kind,r.blockNumber,rpc)
-     if(match){
+     if(match&&(!route.executor||route.executor===r.to)){
        route.profile=match
        facts.push(await accountRoute(route,token,logs,r.blockNumber,rpc,decimals).catch(()=>route))
      }

@@ -20,11 +20,11 @@ export function RadarPanel({get}){
  {!v&&!error&&<p>正在读取索引记录…</p>}
  {v&&<>
  <div className="cv-grid">{[['自动登记项目',num(v.projects)],['已处理事件',num(done)],['机制核验通过率',done?(100*v.matched/done).toFixed(1)+'%':'—'],['待识别代码指纹',num(v.unknown)]].map(([k,n])=><div key={k}><small>{k}</small><b>{n}</b></div>)}</div>
- <p>自动索引收录 {num(v.total)} 条代币交易记录，{num(v.pending)} 条排队中。已处理记录中，{num(v.matched)} 条核实了回购或转出账目，{num(done-v.matched)} 条证据不足。比例仅针对已处理记录，不代表全链覆盖率。</p>
+ <p>自动索引收录 {num(v.total)} 条代币交易记录，{num(v.pending)} 条排队中。已处理记录中，{num(v.matched)} 条核实了回购或转出账目（含建池余量，余量不计入榜单），{num(done-v.matched)} 条证据不足。比例仅针对已处理记录，不代表全链覆盖率。</p>
  <div className="heat-switch">{['机制分布','待识别合约','运行记录'].map((x,i)=><button key={x} aria-pressed={tab===i} onClick={()=>select(i)}>{x}</button>)}</div>
  {tab===0&&<><p>全部历史核验记录 · 同一项目可能涉及多种机制。转入黑洞不等于总供应减少。</p>
  {(v.categories||[]).map(x=><div className="cv-line" key={x.label}><strong>{x.label}</strong><span>{num(x.tokens)} 个项目</span><b>{num(x.n)} 条</b></div>)}</>}
- {tab===1&&<><p>按交易所在区块的代码指纹和资金动作分组，展示最近 10 组。相同代码不能证明归属，候选记录不作为履约证明。</p>
+ {tab===1&&<><p>按交易所在区块的代码指纹和资金动作分组，展示出现次数最多的 10 组。相同代码不能证明归属，候选记录不作为履约证明。</p>
  {!v.samples?.length&&<p>暂无待识别样本。</p>}
  {v.samples?.map(x=><details key={x.code_hash+x.category}><summary>{x.category} · {short(x.code_hash)} · {x.n} 条</summary>
  <p>合约 {x.actor}<br/>代码指纹 {x.code_hash}</p>

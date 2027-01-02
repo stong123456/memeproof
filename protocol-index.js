@@ -68,10 +68,10 @@ export async function protocolTick(pool,rpc,archive){
   for(const name of ['protocolLive','protocolBack']){
    await scan(pool,rpc,head,name,cursors[name]??head-1,name==='protocolLive'?5:5).catch(err=>console.warn(name,err.code||'range pending'))
   }
-  const {rows}=await pool.query('select * from mp.chain_events where not done and retry_at<=now() order by retry_at,height desc limit 20')
+  const {rows}=await pool.query('select * from mp.chain_events where not done and retry_at<=now() order by (attempts=0) desc,retry_at,height desc limit 25')
   for(const e of rows){
    let ok=false
-   try{if(e.kind!=='sink'||!(await pool.query("select 1 from mp.flow_history where mint=$1 and txid=$2 and claim->>'blockHash'=$3",[e.mint,e.txid,e.block_hash])).rowCount)await verify(pool,rpc,e,archive)
+   try{if(e.kind!=='sink'||!(await pool.query("select 1 from mp.flow_history where mint=$1 and txid=$2 and claim->>'blockHash'=$3 and (claim->>'accounted'='true' or claim->>'buyback'='true')",[e.mint,e.txid,e.block_hash])).rowCount)await verify(pool,rpc,e,archive)
     ok=true}catch(err){console.warn('event pending',e.txid,err.code||'rpc')}
    await pool.query("update mp.chain_events set done=$4,attempts=attempts+1,retry_at=now()+interval '1 minute'*least(360,power(2,least(attempts,9))) where mint=$1 and txid=$2 and kind=$3 and not done",[e.mint,e.txid,e.kind,ok])
   }

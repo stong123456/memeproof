@@ -26,6 +26,7 @@ export function aggregate(rows){
   for(const c of body.claims||[]){
    if(c.token!==id||!c.mechanism||!/^0x[a-f0-9]{64}$/.test(c.txid)||!/^0x[a-f0-9]{64}$/.test(c.blockHash)||!Number.isSafeInteger(c.block)||!(c.at>0&&Number.isSafeInteger(c.at)))continue
    const buy=c.buyback===true&&c.status==='链路已核实'&&['发行钱包回购转黑洞','手续费回购转黑洞','钩子回购转黑洞','路由回购转黑洞'].includes(c.kind)
+   if(c.kind==='建池余量转黑洞')continue
    if(!buy&&!(c.buyback===false&&c.accounted&&c.status==='仅转入已核实'))continue
    // Earlier signed observations only stored amounts inside the generated quote.
    const amount=units(c.amount??c.quote?.match(/转入黑洞 ([\d.]+) (?:枚|FADE)$/)?.[1])
