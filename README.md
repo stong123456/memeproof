@@ -15,6 +15,8 @@
 | 资金异动、回购销毁、项目热度 | `/#activity`、`/#buybacks`、`/#heat` |
 | 项目发现、判断挑战、社区接管 | `/#radar`、`/#league`、`/#cto` |
 
+在 [MemeRadar](https://memeproof.fun/#radar) 中选择网络，按名称、合约、市值和流动性筛选，勾选 2 至 3 个项目并排对比。可直接查看 [X Layer 已存证项目](https://memeproof.fun/#radar?chain=x&lens=proofs) 或 [24 小时新池](https://memeproof.fun/#radar?lens=fresh&sort=created)。新池按交易池创建时间计算。行情来自不同采样时刻，缺失值显示为「—」，有门槛时排除缺少对应指标的项目。分享链接包含搜索词和筛选条件，关注列表和对比选择留在当前用户侧。
+
 已确认交易可通过 `/?tx=0x交易哈希#verify` 分享。也可运行 `node verify.mjs --tx 0x交易哈希` 直接从主网查询。没有原件时只能核对签名、摘要和部署，无法恢复原文。导入原件后页面会与该笔交易比对。
 
 本地实例没有索引数据库时，可显式设置 `MEMEPROOF_PUBLIC_INDEX=1` 从 memeproof.fun 只读获取公开覆盖率、资金榜及回购榜。此开关默认关闭，不转发个人请求头、登录凭据、钱包地址或项目查询。各看板均依赖数据源可用性。需要在自有 HTTPS 域名登录时，可用 `MEMEPROOF_ORIGIN` 固定该站点的完整来源，例如 `https://example.org`，不带路径、尾斜杠。不要从客户端请求动态设置该变量。

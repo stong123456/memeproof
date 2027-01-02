@@ -46,10 +46,25 @@ export function pumpCoin(x) {
   }
 }
 
+// Changes are signed percentages. Missing observations must remain distinct from zero.
+export function marketChange(value) {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !/^[+-]?\d+(?:\.\d+)?$/.test(value)))
+    return null
+  const n = Number(value)
+  return Number.isFinite(n) && n >= -100 ? n : null
+}
 export function poolActivity(a) {
-  return { poolVolume:marketNumber(a.volume_usd?.h24), poolLiquidity:marketNumber(a.reserve_in_usd), buys:marketNumber(a.transactions?.h24?.buys),
-    sells:marketNumber(a.transactions?.h24?.sells), created:marketNumber(Date.parse(a.pool_created_at)),
-    sampled:Date.now() }
+  return {
+    change1h: marketChange(a.price_change_percentage?.h1),
+    change24h: marketChange(a.price_change_percentage?.h24),
+    volume1h: marketNumber(a.volume_usd?.h1),
+    poolVolume: marketNumber(a.volume_usd?.h24),
+    poolLiquidity: marketNumber(a.reserve_in_usd),
+    buys: marketNumber(a.transactions?.h24?.buys),
+    sells: marketNumber(a.transactions?.h24?.sells),
+    created: marketNumber(Date.parse(a.pool_created_at)),
+    sampled: Date.now(),
+  }
 }
 export function pool(x, images) {
   const a = x?.attributes
@@ -84,12 +99,19 @@ export function pair(x) {
     chain: 'Solana',
     url: projectLink(x.url) ? x.url : undefined,
     volume: marketNumber(x.volume?.h24),
+    volume1h: marketNumber(x.volume?.h1),
+    change1h: marketChange(x.priceChange?.h1),
+    change24h: marketChange(x.priceChange?.h24),
     cap: marketNumber(x.marketCap),
     price: marketNumber(x.priceUsd),
     img: knownImage(x.info?.imageUrl),
     pool: text(x.pairAddress),
-    poolVolume:marketNumber(x.volume?.h24), poolLiquidity:marketNumber(x.liquidity?.usd), buys:marketNumber(x.txns?.h24?.buys),
-    sells:marketNumber(x.txns?.h24?.sells), created:marketNumber(x.pairCreatedAt), sampled:Date.now(),
+    poolVolume: marketNumber(x.volume?.h24),
+    poolLiquidity: marketNumber(x.liquidity?.usd),
+    buys: marketNumber(x.txns?.h24?.buys),
+    sells: marketNumber(x.txns?.h24?.sells),
+    created: marketNumber(x.pairCreatedAt),
+    sampled: Date.now(),
     dex: text(x.dexId),
   }
 }

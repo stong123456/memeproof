@@ -10,7 +10,7 @@ export const paths = {
   数据覆盖率: 'chain-coverage',
 }
 export function screen(hash) {
-  const slug = hash.slice(1)
+  const slug = hash.slice(1).split('?')[0]
   if (Object.hasOwn(boards, slug)) return { page: '榜单', board: slug }
   const page =
     slug === 'stats'
@@ -27,7 +27,7 @@ export function pageFeeds(page, board) {
     case '首页':
       return ['claims', 'block', ...markets, 'cto']
     case '发现':
-      return [...markets, 'archive']
+      return [...markets, 'archive', 'claims', 'library', 'wallets']
     case '榜单':
       return board === 'heat' ? markets : []
     case 'MemeLeague':

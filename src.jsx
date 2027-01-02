@@ -43,6 +43,7 @@ import './home.css'
 import { Demo, Coverage, BoardMenu, VerifyButton } from './FrontPage.jsx'
 import { screen, paths, pageFeeds } from './screens.js'
 import './front.css'
+import { Discovery } from './Discovery.jsx'
 const short = (id) => id.slice(0, 5) + '…' + id.slice(-5)
 const usd = (n) =>
   n == null ? '—' : '$' + Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 }).format(n)
@@ -229,8 +230,6 @@ function App() {
     [guestSaved, guestSave] = local('saved', []),
     [guestNotes, guestWrite] = local('notes', []),
     [votes] = local('votes', {}),
-    [shown, more] = state(24),
-    [filter, choose] = state('全部'),
     [busy, spin] = state(false)
   const {
     saved,
@@ -336,6 +335,7 @@ function App() {
     return ()=>window.removeEventListener('popstate',pop)
   },[])
   function nav(p, tab='activity') {
+    if (page === '发现' && p === page && !selected) { window.scrollTo(0, 0); return }
     const slug=p==='榜单' ? tab : paths[p]
     const next='/' + (slug ? '#'+slug : '')
     if (location.pathname + location.search + location.hash !== next || history.state?.search) history.pushState(null,'',next)
@@ -344,8 +344,6 @@ function App() {
     lookup(false)
     go(p)
     open(null)
-    more(24)
-    choose('全部')
     window.scrollTo(0, 0)
   }
   effect(() => {
@@ -508,11 +506,7 @@ function App() {
         ? results
         : page === 'CTO Watch'
           ? cto
-          : filter === 'X Layer'
-            ? activeX
-            : filter === 'Pump.fun'
-              ? activePump
-              : [...activeX, ...activePump]
+          : []
   const linked = pump.filter((a) => a.twitter?.includes('/status/'))
 
   return (
@@ -589,6 +583,10 @@ function App() {
         <Radar {...{ db, busy, refresh, errors, open, Avatar }}>
           <Coverage {...{db,errors,get,nav}}/>
         </Radar>
+        <button className="mr-gateway" onClick={()=>nav('发现')}>
+          <Compass size={24}/><b>MemeRadar</b><span>筛选新池、追踪资金异动，最多对比 3 个项目</span>
+          <strong>打开雷达 <ArrowRight size={17}/></strong>
+        </button>
         <BoardMenu nav={nav}/>
       </>}
       {page==='存证库' && <>
@@ -607,7 +605,7 @@ function App() {
         {board==='heat' && <Heat {...{ db, errors, busy, Avatar, Chart, open, usd, xPools, combined }} />}
       </>}
       {['我的关注','搜索结果','发现','CTO Watch','MemeLeague'].includes(page) && <>
-      <div className="row title">
+      <div className={'row title'+(page==='发现'?' mr-heading':'')}>
         {page === 'MemeLeague' ? <Trophy /> : page === 'CTO Watch' ? <Users /> : <Compass />}
         <h2>{page === '发现' ? 'MemeRadar' : page}</h2>
         <button aria-label="刷新数据" onClick={refresh} disabled={busy}>
@@ -621,6 +619,8 @@ function App() {
             {
               {
                 coverage: '扩展交易池',
+                library: '存证索引',
+                wallets: '资金异动榜',
                 archive: '核验历史',
                 claims: '承诺采集',
                 x: 'GeckoTerminal',
@@ -633,15 +633,6 @@ function App() {
             暂不可用，已有内容可能过期。
           </p>
         ))}
-      {page === '发现' && (
-        <nav className="discover-tabs">
-          {['全部', 'Pump.fun', 'X Layer'].map((f) => (
-            <button key={f} className={filter === f ? 'active' : ''} onClick={() => { choose(f); more(24) }}>
-              {f === 'Pump.fun' ? 'Pump.fun + PumpSwap' : f} · {f === '全部' ? activePump.length + activeX.length : f === 'X Layer' ? activeX.length : activePump.length}
-            </button>
-          ))}
-        </nav>
-      )}
       {page === 'CTO Watch' && (
         <p>DEX Screener 收录的 Solana 社区接管申领。申领本身不能证明链上权限已经移交。</p>
       )}
@@ -656,10 +647,9 @@ function App() {
             refreshing={busy}
           />
         )
-      ) : (
-        grid(page === '发现' ? list.slice(0,shown) : list)
-      )}
-      {page === '发现' && list.length > shown && <button className="heat-more" onClick={() => more(shown+24)}>加载更多 · {shown} / {list.length}</button>}
+      ) : page === '发现' ? (
+        <Discovery key={wallet||'guest'} {...{db, errors, saved, busy, Avatar, open, star, copy, grid, verify, usd, nav}}/>
+      ) : grid(list)}
       {page==='发现' && (
         <div className="watch">
           <Background open={open} />
