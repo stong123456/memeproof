@@ -68,30 +68,12 @@ export function parseMove(l){
  if(type===trade&&b!=null&&[0n,1n].includes(side)&&amount>0n&&qty>0n)
   return {...base,kind:side?'in':'out',amount:String(a+b),tokens:String(qty)}
 }
-let running=false
-export async function trackFunds(pool,rpc){
- if(running)return
- running=true
- try{
-  if(Number(await rpc('eth_chainId'))!==196)return
-  const head=Number(await rpc('eth_blockNumber'))-12
-  if(!Number.isSafeInteger(head)||head<1000)return
-  const {rows:[range]}=await pool.query('select min(lo) lo,max(hi) hi from mp.fund_ranges')
-  let start=Number(range.hi||head-100)+1,back=Number(range.lo||start)-1
-  for(let i=0;i<6;i++){
-   const live=start<=head,lo=live?start:back-99,hi=live?Math.min(head,lo+99):back
-   if(!live&&lo<head-86400)break
-   const logs=await rpc('eth_getLogs',[{address:venues,topics:[[trade,fee]],fromBlock:hex(lo),toBlock:hex(hi)}])
-   if(!Array.isArray(logs)||logs.some(l=>!(Number(l.blockNumber)>=lo&&Number(l.blockNumber)<=hi)))throw Error('range')
-   const rows=logs.map(parseMove).filter(Boolean)
-   await pool.query(`with events as (insert into mp.fund_moves select * from jsonb_populate_recordset(null::mp.fund_moves,$1::jsonb) on conflict do nothing)
-    insert into mp.fund_ranges values($2,$3,$4) on conflict do nothing`,[JSON.stringify(rows),lo,hi,Date.now()])
-   if(live)start=hi+1
-   else back=lo-1
-  }
+async function roles(pool,rpc,head){
   const todo=await pool.query(`select h.mint from mp.flow_history h left join mp.fund_roles r using(mint)
-   where r.mint is null and h.claim->>'buyback'='true' group by h.mint order by (h.mint=$1) desc,count(*) desc limit 3`,[ixg])
+   where r.mint is null and h.claim->>'buyback'='true' group by h.mint order by (h.mint=$1) desc,count(*) desc limit 2`,[ixg])
   for(const {mint} of todo.rows)await resolve(pool,rpc,mint,head).catch(()=>console.warn('issuer pending',mint))
+}
+async function confirm(pool,rpc){
   const candidates=await pool.query(`select m.*,r.issuer,r.pool_id,r.venue,r.born from mp.fund_moves m join mp.fund_roles r using(mint)
    where kind='out' and recipient=issuer order by height desc limit 16`)
   for(const row of candidates.rows){
@@ -102,6 +84,44 @@ export async function trackFunds(pool,rpc){
    const net=sale(row,row.mint,r)
    await pool.query('update mp.fund_moves set kind=$4,tokens=$5 where mint=$1 and txid=$2 and idx=$3',[row.mint,row.txid,row.idx,net?'sale':'uncertain',net?.toString()])
   }
+}
+export function normalizeCost(c){
+ const input=c.input??c.quote?.match(/支出 ([0-9.]+) OKB/)?.[1]
+ const allocated=c.allocated??c.quote?.match(/分配 ([0-9.]+) OKB/)?.[1]
+ const valid=v=>typeof v==='string'&&/^\d{1,78}(?:\.\d{1,18})?$/.test(v)
+ return valid(input)?{...c,input,allocated:valid(allocated)?allocated:null}:null
+}
+let running=false
+export async function trackFunds(pool,node){
+ const rpc=async(...args)=>{
+  for(let i=0;i<3;i++){
+   await new Promise(resolve=>setTimeout(resolve,[180,950,2400][i]))
+   try{return await node(...args)}catch(e){if(i===2)throw e}
+  }
+ }
+ if(running)return
+ running=true
+ try{
+  if(Number(await rpc('eth_chainId'))!==196)return
+  const head=Number(await rpc('eth_blockNumber'))-12
+  if(!Number.isSafeInteger(head)||head<1000)return
+  await confirm(pool,rpc).catch(()=>console.warn('Sale pending'))
+  const discovery=roles(pool,rpc,head).catch(e=>console.warn('Roles pending',e.code))
+  try{
+  const {rows:[range]}=await pool.query('select min(lo) lo,max(hi) hi from mp.fund_ranges')
+  let start=Number(range.hi||head-100)+1,back=Number(range.lo||start)-1
+  for(let i=0;i<5;i++){
+   const live=start<=head,lo=live?start:back-99,hi=live?Math.min(head,lo+99):back
+   if(!live&&lo<head-86400)break
+   const logs=await rpc('eth_getLogs',[{address:venues,topics:[[trade,fee]],fromBlock:hex(lo),toBlock:hex(hi)}])
+   if(!Array.isArray(logs)||logs.some(l=>!(Number(l.blockNumber)>=lo&&Number(l.blockNumber)<=hi)))throw Error('range')
+   const rows=logs.map(parseMove).filter(Boolean)
+   await pool.query(`with events as (insert into mp.fund_moves select * from jsonb_populate_recordset(null::mp.fund_moves,$1::jsonb) on conflict do nothing)
+    insert into mp.fund_ranges values($2,$3,$4) on conflict do nothing`,[JSON.stringify(rows),lo,hi,Date.now()])
+   if(live)start=hi+1
+   else back=lo-1
+  }
+  }finally{await discovery}
  }finally{running=false}
 }
 export function overlap(buys,sales){
@@ -116,7 +136,7 @@ const cache=new Map()
 export function funds(pool,rpc,id){
  const old=cache.get(id)
  if(old&&old.until>Date.now())return old.task
- const task=report(pool,rpc,id)
+ const task=report(pool,rpc,id).catch(e=>{cache.delete(id);throw e})
  if(cache.size>=128)cache.delete(cache.keys().next().value)
  cache.set(id,{task,until:Date.now()+60000})
  return task
@@ -129,7 +149,8 @@ async function report(pool,rpc,id){
  const {rows:[role]}=await pool.query('select * from mp.fund_roles where mint=$1',[id])
  const {rows:moves}=await pool.query("select * from mp.fund_moves where mint=$1 and height between $2 and $3 order by height desc",[id,start,end])
  const {rows:history}=await pool.query("select claim from mp.flow_history where mint=$1 and claim->>'buyback'='true' and (claim->>'block')::bigint<=$2 order by at_ms desc",[id,end])
- const buys=history.map(r=>r.claim).filter(c=>c.block>=start)
+ const priced=history.map(r=>normalizeCost(r.claim)).filter(Boolean)
+ const buys=priced.filter(c=>c.block>=start)
  const sales=moves.filter(m=>m.kind==='sale')
  const receipts=moves.filter(m=>m.kind==='claimed'&&m.recipient===role?.issuer)
  const trades=moves.filter(m=>m.kind!=='claimed')
@@ -143,7 +164,9 @@ async function report(pool,rpc,id){
   const raw=await rpc('eth_getBalance',[a,hex(end)]).catch(()=>null)
   return /^0x[a-f0-9]+$/.test(raw)?fmt(BigInt(raw)):null
  }
- const [reserve,issuerBalance,block,first]=await Promise.all([balance(wallet),balance(role?.issuer),rpc('eth_getBlockByNumber',[hex(end),false]),rpc('eth_getBlockByNumber',[hex(start),false])])
+ const [block,first]=await Promise.all([rpc('eth_getBlockByNumber',[hex(end),false]),rpc('eth_getBlockByNumber',[hex(start),false])])
+ const issuerBalance=await balance(role?.issuer)
+ const reserve=wallet===role?.issuer?issuerBalance:await balance(wallet)
  const paid=costs(buys),claimed=role?.issuer?sum(receipts,'amount'):null
  const allocated=buys.filter(c=>c.allocated||(c.profile?.implementation&&c.accounted))
  const routed=allocated.length?fmt(allocated.reduce((n,c)=>n+parseUnits(c.allocated||c.input,18),0n)):null
@@ -151,7 +174,7 @@ async function report(pool,rpc,id){
  const ix=id===ixg?await ixgReport(pool).catch(()=>null):null
  return signSnapshot({kind:'statement',section:'funds',token:id,chain:196,checked:Date.now(),start,end,hash:block.hash,from:Number(first.timestamp)*1000,to:Number(block.timestamp)*1000,
   issuer:role?.issuer,launch:role?.launch_tx,issuerBalance,venue:role?.venue,wallet,reserve,source:profile?'回购路由':id===fade?'费用分配合约':wallet?'发行钱包':null,
-  routed,allocated:allocated.length,paid,buys:buys.length,archived:costs(history.map(r=>r.claim)),fees:trades.length?sum(trades,'amount'):null,trades:trades.length,claimed,
+  routed,allocated:allocated.length,paid,buys:buys.length,archived:costs(priced),unpriced:history.length-priced.length,fees:trades.length?sum(trades,'amount'):null,trades:trades.length,claimed,
   sales:sales.length,proceeds:sum(sales,'tokens'),uncertain:uncertain.length,overlap:overlap(buys,sales),ix,
   evidence:{sale:sales.slice(0,5).map(proof),claimed:receipts.slice(0,5).map(proof),buy:buys.slice(0,5).map(c=>({txid:c.txid,height:c.block,amount:c.input})),unconfirmed:uncertain.slice(0,3).map(m=>({txid:m.txid,height:Number(m.height)}))}})
 }

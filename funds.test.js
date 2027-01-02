@@ -22,3 +22,10 @@ test('proximity is bounded and uses nearest pair',()=>{
  assert.equal(overlap([{block:1000}],[{height:1301}]),null)
  assert.equal(overlap([{block:1000},{block:702}],[{height:700}]).gap,2)
 })
+import {normalizeCost} from './funds.js'
+test('legacy archive uses exact recorded amounts and ignores missing spend',()=>{
+ const c=normalizeCost({quote:'分配 0.00622778015198406 OKB · 支出 0.067925771507962429 OKB · 回购并转入黑洞'})
+ assert.equal(c.input,'0.067925771507962429')
+ assert.equal(c.allocated,'0.00622778015198406')
+ assert.equal(normalizeCost({quote:'分配 1 OKB'}),null)
+})
