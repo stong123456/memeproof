@@ -1,5 +1,6 @@
 import {protocolTick} from './protocol-index.js'
 import {archive,indexFlows} from './flow-history.js'
+import {funds,trackFunds} from './funds.js'
 import {radar} from './radar.js'
 import {buybacks} from './buybacks.js'
 import {universe} from './universe.js'
@@ -59,6 +60,7 @@ async function api(path, q, local = false) {
     const rows=(await coverage()).rows.filter(p=>p.id===id && p.pool)
     return rows.length?rows:api('search',id)
   })
+  if(path==='funds')return funds(accountPool,rpc,q.toLowerCase())
   if(path==='radar')return radar(accountPool)
   if(path==='buybacks')return buybacks(accountPool,q||'24h')
   if(path==='universe')return universe(rpc)
@@ -251,6 +253,7 @@ export function startApi(server, local = false) {
   })
   if (accountPool) {
     const scanHistory=()=>{
+      trackFunds(accountPool,rpc).catch(e=>console.warn('Funds pending',e.code))
       protocolTick(accountPool,rpc,archive).catch(err=>console.warn('Index pending',err.code))
       return indexFlows(accountPool,rpc).catch(()=>console.warn('History scan will retry'))
     }

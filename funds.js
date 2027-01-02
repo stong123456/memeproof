@@ -1,0 +1,157 @@
+import {formatUnits,parseUnits} from 'ethers'
+import {factory,manager,launch,initialize,hook,pad} from './fingerprint.js'
+import {ixg,ixgReport} from './ixg.js'
+import {fade} from './fee-flow.js'
+import {signSnapshot} from './seal.js'
+const [trade,fee]=["0xb426285c5b5aff19571e1707b119c178944655900009a5fd682c1332860d10ec","0x7c3342e42617562e39a7e6b635c6f1113d521f93db678f79b2573ab6ab506e41"]
+const venues=[hook,'0xf472f301b1a28d46efe520d14443d4029ceda8ec']
+const transfer='0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef'
+const swap='0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f'
+const zero=pad('0x0'),hex=n=>'0x'+n.toString(16),fmt=n=>formatUnits(n,18)
+const words=l=>/^0x(?:[0-9a-f]{64})+$/.test(l.data)?l.data.slice(2).match(/.{64}/g).map(x=>BigInt('0x'+x)):[]
+const addr=t=>/^0x0{24}[0-9a-f]{40}$/.test(t)&&t!==zero?'0x'+t.slice(-40):null
+export function identity(mint,r){
+ if(r?.status!=='0x1'||r.to!==factory||!addr(pad(r.from)))return
+ const logs=r.logs.filter(l=>!l.removed&&l.transactionHash===r.transactionHash&&l.blockHash===r.blockHash)
+ const e=logs.find(l=>l.address===factory&&l.topics[0]===launch&&l.topics[1]===pad(mint)&&l.topics[2]===pad(r.from)&&words(l)[1]===BigInt(r.from))
+ if(!e)return
+ const pool=e.data.slice(0,66)
+ const init=logs.find(l=>l.address===manager&&l.topics[0]===initialize&&l.topics[1]===pool&&l.topics[2]===zero&&l.topics[3]===pad(mint))
+ const venue=venues.find(v=>words(init||{})[2]===BigInt(v))
+ if(!venue||!logs.some(l=>l.address===mint&&l.topics[0]===transfer&&l.topics[1]===zero&&l.topics[2]===pad(venue)&&words(l)[0]>0n))return
+ return {issuer:r.from,launch_tx:r.transactionHash,pool_id:pool,venue,born:Number(r.blockNumber)}
+}
+async function resolve(pool,rpc,mint,head){
+ let lo=1,hi=head
+ if(mint===ixg)hi=Number('0x4c335c1')
+ else {
+  const exists=async h=>{
+   const code=await rpc('eth_getCode',[mint,hex(h)])
+   if(!/^0x(?:[0-9a-f]{2})*$/.test(code))throw Error('code')
+   return code!=='0x'
+  }
+  if(!await exists(hi))return
+  while(hi-lo>=100){
+   const mid=Math.floor((lo+hi)/2)
+   if(await exists(mid))hi=mid
+   else lo=mid+1
+  }
+ }
+ const logs=await rpc('eth_getLogs',[{address:factory,topics:[launch,pad(mint)],fromBlock:hex(mint===ixg?hi:lo),toBlock:hex(hi)}])
+ const l=logs.find(l=>!l.removed)
+ let role
+ if(l){
+  const receipt=await rpc('eth_getTransactionReceipt',[l.transactionHash])
+  if(receipt?.blockHash!==l.blockHash||receipt.transactionHash!==l.transactionHash)throw Error('launch')
+  role=identity(mint,receipt)
+ }
+ await pool.query('insert into mp.fund_roles(mint,issuer,launch_tx,pool_id,venue,born) values($1,$2,$3,$4,$5,$6) on conflict(mint) do nothing',[mint,role?.issuer,role?.launch_tx,role?.pool_id,role?.venue,role?.born])
+}
+export function sale(role,mint,r){
+ if(!role?.issuer||r?.status!=='0x1'||r.from!==role.issuer||Number(r.blockNumber)<=role.born)return
+ const logs=r.logs.filter(l=>!l.removed&&l.blockHash===r.blockHash&&l.transactionHash===r.transactionHash)
+ const trades=logs.filter(l=>l.address===role.venue&&l.topics[0]===trade&&l.topics[1]===pad(mint)&&l.topics[2]===pad(role.issuer))
+ if(trades.length!==1)return
+ const [actor,side,net,qty,a,b]=words(trades[0])
+ if(side!==0n||!net||!qty||b==null||actor!==BigInt(r.to))return
+ const paid=logs.filter(l=>l.address===mint&&l.topics[0]===transfer&&l.topics[1]===pad(role.issuer)&&l.topics[2]===pad(manager))
+ if(paid.length!==1||words(paid[0])[0]!==qty)return
+ const matched=logs.find(l=>l.address===manager&&l.topics[0]===swap&&l.topics[1]===role.pool_id&&l.topics[2]===pad(r.to)&&words(l).length===6&&words(l)[0]===net+a+b&&BigInt.asIntN(256,words(l)[1])===-qty)
+ return matched?net:null
+}
+export function parseMove(l){
+ const [type,asset,user,currency]=l.topics,mint=addr(asset),recipient=addr(user)
+ if(l.removed||!mint||!recipient||!venues.includes(l.address))return
+ const [actor,side,amount,qty,a,b]=words(l)
+ const base={mint,txid:l.transactionHash,idx:Number(l.logIndex),height:Number(l.blockNumber),recipient}
+ if(type===fee&&currency===zero&&actor===BigInt(recipient)&&side>0n)return {...base,kind:'claimed',amount:String(side)}
+ if(type===trade&&b!=null&&[0n,1n].includes(side)&&amount>0n&&qty>0n)
+  return {...base,kind:side?'in':'out',amount:String(a+b),tokens:String(qty)}
+}
+let running=false
+export async function trackFunds(pool,rpc){
+ if(running)return
+ running=true
+ try{
+  if(Number(await rpc('eth_chainId'))!==196)return
+  const head=Number(await rpc('eth_blockNumber'))-12
+  if(!Number.isSafeInteger(head)||head<1000)return
+  const {rows:[range]}=await pool.query('select min(lo) lo,max(hi) hi from mp.fund_ranges')
+  let start=Number(range.hi||head-100)+1,back=Number(range.lo||start)-1
+  for(let i=0;i<6;i++){
+   const live=start<=head,lo=live?start:back-99,hi=live?Math.min(head,lo+99):back
+   if(!live&&lo<head-86400)break
+   const logs=await rpc('eth_getLogs',[{address:venues,topics:[[trade,fee]],fromBlock:hex(lo),toBlock:hex(hi)}])
+   if(!Array.isArray(logs)||logs.some(l=>!(Number(l.blockNumber)>=lo&&Number(l.blockNumber)<=hi)))throw Error('range')
+   const rows=logs.map(parseMove).filter(Boolean)
+   await pool.query(`with events as (insert into mp.fund_moves select * from jsonb_populate_recordset(null::mp.fund_moves,$1::jsonb) on conflict do nothing)
+    insert into mp.fund_ranges values($2,$3,$4) on conflict do nothing`,[JSON.stringify(rows),lo,hi,Date.now()])
+   if(live)start=hi+1
+   else back=lo-1
+  }
+  const todo=await pool.query(`select h.mint from mp.flow_history h left join mp.fund_roles r using(mint)
+   where r.mint is null and h.claim->>'buyback'='true' group by h.mint order by (h.mint=$1) desc,count(*) desc limit 3`,[ixg])
+  for(const {mint} of todo.rows)await resolve(pool,rpc,mint,head).catch(()=>console.warn('issuer pending',mint))
+  const candidates=await pool.query(`select m.*,r.issuer,r.pool_id,r.venue,r.born from mp.fund_moves m join mp.fund_roles r using(mint)
+   where kind='out' and recipient=issuer order by height desc limit 16`)
+  for(const row of candidates.rows){
+   const r=await rpc('eth_getTransactionReceipt',[row.txid])
+   if(r?.transactionHash!==row.txid||Number(r.blockNumber)!==Number(row.height))continue
+   const block=await rpc('eth_getBlockByNumber',[r.blockNumber,false])
+   if(block.hash!==r.blockHash||!block.transactions.includes(row.txid))continue
+   const net=sale(row,row.mint,r)
+   await pool.query('update mp.fund_moves set kind=$4,tokens=$5 where mint=$1 and txid=$2 and idx=$3',[row.mint,row.txid,row.idx,net?'sale':'uncertain',net?.toString()])
+  }
+ }finally{running=false}
+}
+export function overlap(buys,sales){
+ let pair=null
+ for(const s of sales)for(const b of buys){
+  const gap=Math.abs(Number(s.height)-Number(b.block))
+  if(gap<=300&&(!pair||gap<pair.gap))pair={gap,buy:b.txid,sell:s.txid,buyBlock:b.block,sellBlock:Number(s.height)}
+ }
+ return pair
+}
+const cache=new Map()
+export function funds(pool,rpc,id){
+ const old=cache.get(id)
+ if(old&&old.until>Date.now())return old.task
+ const task=report(pool,rpc,id)
+ if(cache.size>=128)cache.delete(cache.keys().next().value)
+ cache.set(id,{task,until:Date.now()+60000})
+ return task
+}
+async function report(pool,rpc,id){
+ if(Number(await rpc('eth_chainId'))!==196)throw Error('chain')
+ const {rows:[range]}=await pool.query('select min(lo) lo,max(hi) hi from mp.fund_ranges')
+ if(!range.hi)throw Error('warming')
+ const end=Number(range.hi),start=Math.max(Number(range.lo),end-86399)
+ const {rows:[role]}=await pool.query('select * from mp.fund_roles where mint=$1',[id])
+ const {rows:moves}=await pool.query("select * from mp.fund_moves where mint=$1 and height between $2 and $3 order by height desc",[id,start,end])
+ const {rows:history}=await pool.query("select claim from mp.flow_history where mint=$1 and claim->>'buyback'='true' and (claim->>'block')::bigint<=$2 order by at_ms desc",[id,end])
+ const buys=history.map(r=>r.claim).filter(c=>c.block>=start)
+ const sales=moves.filter(m=>m.kind==='sale')
+ const receipts=moves.filter(m=>m.kind==='claimed'&&m.recipient===role?.issuer)
+ const trades=moves.filter(m=>m.kind!=='claimed')
+ const uncertain=trades.filter(m=>m.recipient===role?.issuer&&['out','uncertain'].includes(m.kind))
+ const sum=(list,key)=>fmt(list.reduce((n,l)=>n+BigInt(l[key]),0n))
+ const costs=list=>fmt(list.reduce((n,c)=>n+parseUnits(c.input,18),0n))
+ const profile=history.find(r=>r.claim.profile?.implementation)?.claim.profile
+ const wallet=profile?.router||(id===fade?'0xbc051a13ed3f8a45c85d4fca5a06bba63114d6db':role?.issuer)
+ const balance=async a=>{
+  if(!a)return null
+  const raw=await rpc('eth_getBalance',[a,hex(end)]).catch(()=>null)
+  return /^0x[a-f0-9]+$/.test(raw)?fmt(BigInt(raw)):null
+ }
+ const [reserve,issuerBalance,block,first]=await Promise.all([balance(wallet),balance(role?.issuer),rpc('eth_getBlockByNumber',[hex(end),false]),rpc('eth_getBlockByNumber',[hex(start),false])])
+ const paid=costs(buys),claimed=role?.issuer?sum(receipts,'amount'):null
+ const allocated=buys.filter(c=>c.allocated||(c.profile?.implementation&&c.accounted))
+ const routed=allocated.length?fmt(allocated.reduce((n,c)=>n+parseUnits(c.allocated||c.input,18),0n)):null
+ const proof=m=>({txid:m.txid,height:Number(m.height),amount:fmt(BigInt(m.kind==='sale'?m.tokens:m.amount))})
+ const ix=id===ixg?await ixgReport(pool).catch(()=>null):null
+ return signSnapshot({kind:'statement',section:'funds',token:id,chain:196,checked:Date.now(),start,end,hash:block.hash,from:Number(first.timestamp)*1000,to:Number(block.timestamp)*1000,
+  issuer:role?.issuer,launch:role?.launch_tx,issuerBalance,venue:role?.venue,wallet,reserve,source:profile?'回购路由':id===fade?'费用分配合约':wallet?'发行钱包':null,
+  routed,allocated:allocated.length,paid,buys:buys.length,archived:costs(history.map(r=>r.claim)),fees:trades.length?sum(trades,'amount'):null,trades:trades.length,claimed,
+  sales:sales.length,proceeds:sum(sales,'tokens'),uncertain:uncertain.length,overlap:overlap(buys,sales),ix,
+  evidence:{sale:sales.slice(0,5).map(proof),claimed:receipts.slice(0,5).map(proof),buy:buys.slice(0,5).map(c=>({txid:c.txid,height:c.block,amount:c.input})),unconfirmed:uncertain.slice(0,3).map(m=>({txid:m.txid,height:Number(m.height)}))}})
+}

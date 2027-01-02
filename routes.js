@@ -205,7 +205,7 @@ export async function accountRoute(f,token,logs,height,rpc,decimals,pairIndex){
    const [recipient,total]=words(a)
    if(recipient!==BigInt(vault)||words(b)[0]!==amount||!total||amount>total||logs.indexOf(a)>=logs.indexOf(b))return f
    if(!logs.some(l=>l.address===manager&&l.topics[0]===credit&&l.topics[1]===pad(a.address)&&l.topics[2]===zero&&l.topics[3]===zero&&words(l)[1]===total))return f
-   return {...f,accounted:true,method:'同笔结算 '+fmt(total)+' OKB，分配合约记录的路由领取额 '+f.input+' OKB 与回购支出一致。兑换输出已等量转入黑洞。未确认固定分配比例。'}
+   return {...f,accounted:true,allocated:f.input,method:'同笔结算 '+fmt(total)+' OKB，分配合约记录的路由领取额 '+f.input+' OKB 与回购支出一致。兑换输出已等量转入黑洞。未确认固定分配比例。'}
  }
  if(f.kind==='池内转黑洞'&&[0,1].includes(pairIndex)){
    const balance=h=>call(token,'0x70a08231'+pad(f.from).slice(2),h)

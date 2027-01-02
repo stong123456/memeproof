@@ -1,3 +1,4 @@
+import {Funds} from './Funds.jsx'
 import {RadarPanel} from './RadarPanel.jsx'
 import {Buybacks} from './Buybacks.jsx'
 import { discoverable, uniqueMarkets } from './rank.js'
@@ -763,7 +764,8 @@ function App() {
                 {(p.chain === 'Pump.fun' || p.url === 'https://pump.fun/coin/' + p.id) && (
                   <PumpGuide key={'PumpGuide:'+p.id} />
                 )}
-                <h3>承诺追踪</h3>
+                {p.id.startsWith('0x')&&<Funds key={'funds:'+p.id} id={p.id} get={get} verify={verify}/>}
+                  <h3>承诺追踪</h3>
                 {p.id.startsWith('0x') ? (
                   <><LayerClaims key={'LayerClaims:'+p.id} id={p.id} verify={verify} onEvidence={setEvidence}/><TxReview key={'tx:'+p.id} id={p.id}/></>
                 ) : (

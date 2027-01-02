@@ -1,0 +1,13 @@
+create table mp.fund_roles(mint text primary key,issuer text,launch_tx text,pool_id text,venue text,born bigint,checked timestamptz default now());
+create table mp.fund_moves(mint text, txid text,idx int, height bigint, kind text, amount numeric(90,0), tokens numeric(90,0), recipient text, primary key(mint,txid,idx));
+create index fund_height on mp.fund_moves(mint,height desc);
+create table mp.fund_ranges(lo bigint primary key,hi bigint not null,stamp bigint not null);
+alter table mp.fund_roles enable row level security;
+grant select,insert,update on mp.fund_roles to mp_backend;
+create policy fund_roles_service on mp.fund_roles for all to mp_backend using(true) with check(true);
+alter table mp.fund_moves enable row level security;
+grant select,insert,update on mp.fund_moves to mp_backend;
+create policy fund_moves_service on mp.fund_moves for all to mp_backend using(true) with check(true);
+alter table mp.fund_ranges enable row level security;
+grant select,insert,update on mp.fund_ranges to mp_backend;
+create policy fund_ranges_service on mp.fund_ranges for all to mp_backend using(true) with check(true);
