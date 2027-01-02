@@ -126,3 +126,29 @@ test('statement binds versions, while mismatched or stale reports omit verdicts'
   ])
     assert.deepEqual(reportSource(source, { ...source, ...changes }).claims, [])
 })
+
+import { decodeDeployment, inspectPublic, matchesOriginal, readDeployment } from './public-proof.js'
+test('transaction alone reconstructs the public proof, checks X Layer, and matches only the original file', async () => {
+  const { rpc, calls } = mock()
+  const record = inspectPublic(await readDeployment(txid, rpc), txid)
+  assert.deepEqual(record.proof, proof)
+  assert.equal(record.fingerprint, inspectReceipt(example).fingerprint)
+  assert.equal(matchesOriginal(record, example), true)
+  assert.equal(matchesOriginal(record, { ...example, digest: txid }), false)
+  assert.equal(matchesOriginal(record, { ...example, signature: txid }), false)
+  assert.equal(calls.filter(([method]) => method === 'eth_getTransactionByHash').length, 1)
+  assert.throws(() => inspectPublic(record, example.digest))
+  assert.throws(() => inspectPublic({ ...record, proof: { ...proof, digest: txid } }, txid))
+})
+test('public proof rejects unconfirmed deployment, noncanonical input, wrong chain or contract', async () => {
+  assert.throws(() => decodeDeployment(capsule.data + '00'))
+  assert.throws(() => decodeDeployment(capsule.data.slice(0, -2) + '01'))
+  for (const changes of [
+    { eth_getTransactionByHash: null },
+    { eth_getTransactionReceipt: null },
+    { eth_getCode: '0x00' },
+    { eth_chainId: '0x1' },
+    { eth_getTransactionByHash: { ...transaction, to: addr } },
+  ])
+    await assert.rejects(readDeployment(txid, mock(changes).rpc))
+})

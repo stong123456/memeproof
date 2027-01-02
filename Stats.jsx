@@ -1,3 +1,5 @@
+import { ShareProof } from './PublicProof.jsx'
+import { verifiedBlock } from './specimens.js'
 import { NativeInfo } from './Intel.jsx'
 import React, { useEffect, useState } from 'react'
 import { BarChart3, ShieldCheck } from 'lucide-react'
@@ -21,21 +23,23 @@ export function Stats({ verify, copy, Avatar, usd }) {
     [query, search] = useState(''),
     [chain, filter] = useState('all'),
     [limit, more] = useState(2)
-  const [data, set] = useState(null),
-    [error, fail] = useState('')
+  const [data, set] = useState(null)
+  const [error, fail] = useState('')
   async function refresh() {
     try {
-      const r = await fetch('/api/stats', { cache: 'no-store', signal: AbortSignal.timeout(12000) })
-      const a = await r.json()
-      if (!r.ok || a.digest !== fartDigest) throw Error()
       const list = await fetch('/api/library', {
         cache: 'no-store',
         signal: AbortSignal.timeout(12000),
       }).then((r) => r.json())
       if (!Array.isArray(list)) throw Error()
-      const order=f=>f.digest===fartDigest?1:f.digest==='0xb5ad75e443b3a3c19633909f37df50b9b7d54b8c0c6b2ec8472f794ba08c4a4a'?0:2
-      load(list.sort((a,b)=>order(a)-order(b)))
-      set(a)
+      const order = (f) =>
+        f.digest === fartDigest
+          ? 1
+          : f.digest === '0xb5ad75e443b3a3c19633909f37df50b9b7d54b8c0c6b2ec8472f794ba08c4a4a'
+            ? 0
+            : 2
+      load(list.sort((a, b) => order(a) - order(b)))
+      set({ time: Date.now() })
       fail('')
     } catch {
       fail('更新失败，请稍后刷新。')
@@ -44,8 +48,6 @@ export function Stats({ verify, copy, Avatar, usd }) {
   useEffect(() => {
     refresh()
     const timer = setInterval(refresh, 60000)
-    if (['#stats', '#mainnet'].includes(location.hash))
-      document.querySelector(location.hash)?.scrollIntoView()
     return () => clearInterval(timer)
   }, [])
 
@@ -61,18 +63,20 @@ export function Stats({ verify, copy, Avatar, usd }) {
       document.querySelector(location.hash)?.scrollIntoView()
   }, [ready])
   return (
-    <div id="stats">
+    <div className="proof-library">
       <div id="mainnet">
         <div className="row title">
           <h2>
-            <ShieldCheck />
-            X Layer 后量子代币存证库
+            <ShieldCheck />X Layer 后量子代币存证库
           </h2>
           <b>
             {new Set(files.map((f) => f.token)).size} 个代币 · {files.length} 份记录
           </b>
         </div>
-        <p>量子猫与 Fartcoin 的 ML-DSA-65 凭证可在主网只读复验，无需连接钱包。存证核对记录完整性，不代表代币安全。行情独立更新。</p>
+        <p>
+          量子猫与 Fartcoin 的 ML-DSA-65
+          凭证可在主网只读复验，无需连接钱包。存证核对记录完整性，不代表代币安全。行情独立更新。
+        </p>
         <div className="library-tools">
           <div>
             {[
@@ -118,10 +122,34 @@ export function Stats({ verify, copy, Avatar, usd }) {
           </button>
         )}
       </div>
-      <details className="stats-fold"><summary>平台数据 · MemeProof Stats</summary>
+    </div>
+  )
+}
+export function PlatformStats() {
+  const [data, set] = useState(null),
+    [error, fail] = useState('')
+  async function refresh() {
+    try {
+      const r = await fetch('/api/stats', { cache: 'no-store', signal: AbortSignal.timeout(12000) })
+      const a = await r.json()
+      if (!r.ok || a.digest !== fartDigest) throw Error()
+      set(a)
+      fail('')
+    } catch {
+      fail('更新失败，请稍后刷新。')
+    }
+  }
+  useEffect(() => {
+    refresh()
+    const timer = setInterval(refresh, 60000)
+    return () => clearInterval(timer)
+  }, [])
+
+  return (
+    <div id="stats">
       <div className="row title">
         <h2>
-          <BarChart3 /> MemeProof Stats
+          <BarChart3 /> 平台数据
         </h2>
         <button onClick={refresh}>刷新 ↻</button>
       </div>
@@ -146,7 +174,6 @@ export function Stats({ verify, copy, Avatar, usd }) {
         <p>
           挑战身份按已提交判断的钱包或游客标识去重，不等于独立真人。有效结算仅含命中和未命中。签名凭证从看板上线起按摘要去重，含公开样本与自动采集。主网存证仅计经本站核对的不同摘要，不含模拟。计数属于服务活动，不能证明外部用户规模。
         </p>
-      </details>
       </details>
     </div>
   )
@@ -211,7 +238,8 @@ function Specimen({ m, verify, copy, Avatar, usd, time }) {
         body: JSON.stringify({ publicKey, signature, digest, txid: tx?.txid }),
       })
       const a = await r.json()
-      if (!r.ok || a.chain !== 196 || !a.height || (tx && a.anchor?.addr !== tx.addr)) throw Error()
+      if (!r.ok) throw Error()
+      verifiedBlock(a, tx)
       show('主网验签通过 · 区块 #' + a.height + (tx ? ' · 合约已匹配' : ' · 未核对部署'))
     } catch {
       show('复验未通过或节点暂不可用，请重试')
@@ -224,7 +252,9 @@ function Specimen({ m, verify, copy, Avatar, usd, time }) {
         <Avatar p={{ id: token, symbol, img: quote.img }} />
         <div>
           <small>{cat ? 'X Layer · 原生资产' : 'Pump.fun · Solana'}</small>
-          <h3><a href={'/token/'+(cat?'xlayer/':'solana/')+token}>{symbol} ↗</a></h3>
+          <h3>
+            <a href={'/token/' + (cat ? 'xlayer/' : 'solana/') + token}>{symbol} ↗</a>
+          </h3>
         </div>
         <span>{tx ? '✓ 已确认' : '回执待核对'}</span>
       </div>
@@ -279,6 +309,7 @@ function Specimen({ m, verify, copy, Avatar, usd, time }) {
         <summary>存证详情与原件</summary>
         {tx && (
           <>
+            <ShareProof txid={tx.txid} />
             <p>存证合约（与代币地址不同）</p>
             <code>{tx.addr}</code>
             <p>部署交易</p>

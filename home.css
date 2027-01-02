@@ -881,3 +881,36 @@ h2 {
     width: 61%;
   }
 }
+.public-proof form {
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-top: 12px;
+}
+.public-proof input {
+  min-width: 0;
+}
+.public-proof .verified {
+  margin: 12px -6px -6px;
+}
+.public-proof code {
+  user-select: all;
+}
+.public-proof p[role='alert'] {
+  font-weight: bold;
+  color: #9c2c12;
+}
+.share-proof {
+  margin-top: 12px;
+  color: #175235;
+  background: white;
+  padding: 10px;
+  border: 1px solid;
+  border-radius: 9px;
+}
+@media (max-width: 480px) {
+  .public-proof form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .public-proof .verified {
+    padding: 10px;
+  }
+}

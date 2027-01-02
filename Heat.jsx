@@ -17,9 +17,6 @@ export function Heat({ db, errors, busy, Avatar, Chart, open, usd, xPools, combi
     ? rank(tagged)
     : rank(source === 'all' ? [...combined,...xPools] : source === 'pump' ? combined : xPools)
   const pump = source === 'pump'
-  useEffect(() => {
-    if (location.hash === '#heat') document.getElementById('heat').scrollIntoView()
-  }, [])
   return (
     <article id="heat">
       <div className="row">

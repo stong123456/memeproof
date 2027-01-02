@@ -1,3 +1,4 @@
+import { ShareProof } from './PublicProof.jsx'
 import { proofFields } from './receipt.js'
 import { requestDeployment, checkedDeployment, isTxHash } from './wallet.js'
 import { loadText, storeText } from './storage.js'
@@ -216,6 +217,7 @@ export function Anchor({ receipt, pin, onConfirmed }) {
             {a.txid} ↗
           </a>
           {a.addr}
+          <ShareProof txid={a.txid}/>
         </p>
       ) : (
         <>

@@ -7,7 +7,7 @@ import { discoverable, uniqueMarkets } from './rank.js'
 import { imageSources } from './images.js'
 import { Explore, PumpGuide, Ecosystem } from './Guide.jsx'
 import { Native } from './Intel.jsx'
-import { Stats } from './Stats.jsx'
+import { Stats, PlatformStats } from './Stats.jsx'
 import { MarketPanel, MarketLine, useMarket } from './Market.jsx'
 import { ChartPanel, Reputation } from './Detail.jsx'
 import { Heat } from './Heat.jsx'
@@ -20,7 +20,7 @@ import { safeLink as safe, projectLink } from './links.js'
 import League from './League.jsx'
 import { Radar } from './Radar.jsx'
 import Verifier from './Verifier.jsx'
-import { Flame, ShieldCheck, Radio, Trophy, Users, Compass } from 'lucide-react'
+import { Flame, ShieldCheck, Trophy, Users, Compass } from 'lucide-react'
 import { Background } from './Background.jsx'
 import Evidence from './Evidence.jsx'
 import React, { useState as state, useEffect as effect } from 'react'
@@ -34,13 +34,15 @@ import {
   RefreshCw,
   X,
   Check,
-  Blocks,
   ChevronRight,
   Share2,
   BookmarkPlus,
 } from 'lucide-react'
 import './style.css'
 import './home.css'
+import { Demo, Coverage, BoardMenu, VerifyButton } from './FrontPage.jsx'
+import { screen, paths, pageFeeds } from './screens.js'
+import './front.css'
 const short = (id) => id.slice(0, 5) + '…' + id.slice(-5)
 const usd = (n) =>
   n == null ? '—' : '$' + Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 }).format(n)
@@ -94,7 +96,7 @@ function TokenIcon({ p }) {
   const url = [...new Set([...candidates,...imageSources(quote?.img)])][index]
   return (
     <span ref={ref} className="avatar" title={url ? p.symbol : "暂无可核验头像"}>
-      {!url && <span aria-label="暂无头像">—</span>}
+      <span aria-hidden="true">{Array.from(p.symbol || '—').slice(0,2).join('').toUpperCase()}</span>
       {url && (
         <img
           key={url}
@@ -218,7 +220,8 @@ function App() {
   const searchId = React.useRef(0)
   const [db, set] = state({}),
     [errors, err] = state({}),
-    [page, go] = state('首页'),
+    [page, go] = state(() => screen(location.hash).page),
+    [board, setBoard] = state(() => screen(location.hash).board),
     [q, type] = state(''),
     [results, show] = state([]),
     [selected, selectToken] = state(fromPath),
@@ -237,7 +240,7 @@ function App() {
   } = useProfile(wallet, { saved: guestSaved, notes: guestNotes, save: guestSave, write: guestWrite }, say)
   const save = (saved) => commit({ saved })
   const write = (notes) => commit({ notes })
-  const { pump = [], x = [], cto = [], block } = db
+  const { pump = [], x = [], cto = [] } = db
   const extra = errors.coverage ? [] : db.coverage?.rows || []
   const swaps = extra.filter(p => p.chain === 'PumpSwap')
   const logos = new Map((db.okx?.rows || []).map(p=>[p.id,p.img]))
@@ -250,31 +253,43 @@ function App() {
     ...(db.okx?.rows || []),
     ...cto, ...swaps,
   ])
+  const generation = React.useRef(0)
+  const feeds = pageFeeds(page, board)
   async function refresh() {
+    const id = ++generation.current
     spin(true)
     await Promise.all(
-      ['pump', 'x', 'okx', 'coverage', 'cto', 'block', 'claims', 'archive'].map(async (k) => {
+      feeds.map(async (k) => {
         try {
           const v = await get(k)
+          if (id !== generation.current) return
           set((a) => ({ ...a, [k]: v }))
           err((a) => ({ ...a, [k]: null }))
         } catch {
-          err((a) => ({ ...a, [k]: true }))
+          if (id === generation.current) err((a) => ({ ...a, [k]: true }))
         }
       }),
     )
-    spin(false)
+    if (id === generation.current) spin(false)
   }
   effect(() => {
-    const poll=()=>{if(!location.pathname.startsWith('/token/'))refresh()}
-    poll()
-    const i = setInterval(poll, 60000)
+    if (!feeds.length || selected?.id) {
+      spin(false)
+      return
+    }
+    refresh()
+    const timer = setInterval(refresh, 60000)
+    return () => {
+      generation.current++
+      clearInterval(timer)
+    }
+  }, [page, board, selected?.id])
+  effect(() => {
     const esc = (e) => {
       if (e.key === 'Escape' && !document.querySelector('dialog[open]')) open(null)
     }
     window.addEventListener('keydown', esc)
     return () => {
-      clearInterval(i)
       window.removeEventListener('keydown', esc)
     }
   }, [])
@@ -303,18 +318,28 @@ function App() {
     }else if(!token && location.pathname.startsWith('/token/')){
       if(history.state?.detail){history.back();return}
       history.replaceState(null,'','/')
-      refresh()
     }
     selectToken(token)
   }
   effect(()=>{
-    const pop=()=>{selectToken(fromPath());if(!fromPath())refresh()}
+    const pop=()=>{
+      const token=fromPath()
+      selectToken(token)
+      if (!token) {
+        const route=screen(location.hash)
+        go(history.state?.search ? '搜索结果' : route.page)
+        setBoard(route.board)
+        verify(location.hash==='#verify' ? true : null)
+      }
+    }
     window.addEventListener('popstate',pop)
     return ()=>window.removeEventListener('popstate',pop)
   },[])
-  function nav(p) {
-    if(selected && !selected.archive)refresh()
-    history.replaceState(null, '', '/' + (p === 'MemeLeague' ? '#league' : ''))
+  function nav(p, tab='activity') {
+    const slug=p==='榜单' ? tab : paths[p]
+    const next='/' + (slug ? '#'+slug : '')
+    if (location.pathname + location.search + location.hash !== next || history.state?.search) history.pushState(null,'',next)
+    setBoard(tab)
     searchId.current++
     lookup(false)
     go(p)
@@ -330,8 +355,7 @@ function App() {
       history.replaceState(null,'','/')
       open({ id, shared: true, symbol: short(id), chain: id.startsWith('0x') ? 'X Layer' : 'Solana' })
     }
-    if (location.hash === '#verify') verify(true)
-    if (location.hash === '#league') go('MemeLeague')
+    if (location.hash === '#verify' || new URLSearchParams(location.search).has('tx')) verify(true)
   }, [])
   effect(() => {
     document.body.style.overflow = selected?.archive || verifying ? 'hidden' : ''
@@ -371,6 +395,7 @@ function App() {
           ? []
           : all.filter((p) => (p.symbol + ' ' + p.name).toLowerCase().includes(term.toLowerCase()))
       if (current !== searchId.current) return
+      history.pushState({search:true},'', '/#search')
       go('搜索结果')
       open(null)
       show(null)
@@ -471,7 +496,7 @@ function App() {
     match = selected && all.find(a => a.id === selected.id),
     p = selected?.shared ? match || {...selected,symbol:quote?.symbol || selected.symbol,name:quote?.name,img:quote?.img,price:quote?.price,cap:quote?.cap,volume:quote?.volume} : selected && match && !selected.archive
       ? {...match, ...selected, img:selected.img || match.img} : selected
-  effect(()=>{ document.title=p ? p.symbol+' · '+p.chain+' | MemeProof' : 'MemeProof · 查承诺，看兑现' },[p?.symbol,p?.chain])
+  effect(()=>{ document.title=p ? p.symbol+' · '+p.chain+' | MemeProof' : page==='首页' ? 'MemeProof · 查承诺，看兑现' : page+' · MemeProof' },[p?.symbol,p?.chain,page])
   const watched = saved.map((s) => all.find((a) => a.id === s.id) || { ...s, cap: null, volume: null })
   const activeX = uniqueMarkets([...(errors.okx ? [] : db.okx?.rows || []), ...xPools]).filter(discoverable)
     .sort((a,b)=> (b.volume1h ?? -1)-(a.volume1h ?? -1) || (b.volume ?? -1)-(a.volume ?? -1))
@@ -497,10 +522,11 @@ function App() {
           <img src="/duck-256.png" alt="" />
           MemeProof
         </button>
-        <nav>
-          {['首页', '发现', 'MemeLeague', 'CTO Watch'].map((n) => (
-            <button key={n} className={page === n ? 'active' : ''} onClick={() => nav(n)}>
-              {n === '发现' ? 'MemeRadar' : n}
+        <nav aria-label="主导航">
+          {['首页', '存证库', '榜单', '发现', 'MemeLeague', 'CTO Watch'].map((n,i) => (
+            <button key={n} aria-current={!selected && page === n ? 'page' : undefined} className={!selected && page === n ? 'active' : ''} onClick={() => nav(n)}>
+              <span className="desktop-tab">{n === '发现' ? 'MemeRadar' : n}</span>
+              <span className="small-tab">{['首页','存证库','榜单','发现','挑战','CTO'][i]}</span>
             </button>
           ))}
         </nav>
@@ -521,17 +547,16 @@ function App() {
         active={page === '我的关注'}
       />
       {home && (
-        <section>
+        <section className="proof-hero">
           <div className="art" />
           <div className="intro">
             <div className="motto">
-              <ShieldCheck size={18} strokeWidth={2.6} /> DON’T TRUST. CHECK THE PROOF.
+              <b><ShieldCheck size={16} strokeWidth={2.6} /> X LAYER</b> BUILD X · 抗量子专场
             </div>
             <h1>
               查承诺，<span>看兑现。</span>
             </h1>
-            <h3>追踪 Meme 项目承诺，用链上证据核实履约情况。</h3>
-            <div className="proof-jump"><a href="#mainnet">X Layer 后量子存证 ↗</a><a href="#activity">开发者资金异动 ↓</a></div>
+            <h3>追踪 Meme 项目承诺，在 X Layer 上复验抗量子签名。</h3>
             <form onSubmit={search}>
               <Search size={22} />
               <input
@@ -554,21 +579,88 @@ function App() {
                   ${a.symbol}
                 </button>
               ))}
-              <button className="mobile-verify" onClick={() => verify(true)}>
-                验签 ↗
-              </button>
+              <VerifyButton verify={verify}/>
             </div>
           </div>
         </section>
       )}
-      {home && <Stats {...{ verify, copy, Avatar, usd }} />}
-      {home && <ActivityBoard {...{Avatar,get,verify}}/>}
-      {home && <Heat {...{ db, errors, busy, Avatar, Chart, open, usd, xPools, combined }} />}
-      {home && <RadarPanel get={get}/>}
-      {home && <Buybacks Avatar={Avatar} get={get}/>}
-
-      {home && <Radar {...{ db, busy, refresh, errors, open, Avatar, verify }} />}
-      {home && (
+      {home && <>
+        <Demo {...{verify,nav}}/>
+        <Radar {...{ db, busy, refresh, errors, open, Avatar }}>
+          <Coverage {...{db,errors,get,nav}}/>
+        </Radar>
+        <BoardMenu nav={nav}/>
+      </>}
+      {page==='存证库' && <>
+        <div className="library-head"><VerifyButton verify={verify}/><button onClick={()=>nav('数据覆盖率')}>数据覆盖率 <ArrowRight size={16}/></button></div>
+        <Stats {...{ verify, copy, Avatar, usd }} />
+      </>}
+      {page==='数据覆盖率' && <>
+        <div className="library-head"><button onClick={()=>nav('首页')}>← 返回首页</button><button onClick={()=>nav('存证库')}>存证库 <ArrowRight size={16}/></button></div>
+        <PlatformStats/>
+        <RadarPanel get={get}/>
+      </>}
+      {page==='榜单' && <>
+        <BoardMenu nav={nav} active={board}/>
+        {board==='activity' && <ActivityBoard {...{Avatar,get,verify}}/>}
+        {board==='buybacks' && <Buybacks Avatar={Avatar} get={get}/>}
+        {board==='heat' && <Heat {...{ db, errors, busy, Avatar, Chart, open, usd, xPools, combined }} />}
+      </>}
+      {['我的关注','搜索结果','发现','CTO Watch','MemeLeague'].includes(page) && <>
+      <div className="row title">
+        {page === 'MemeLeague' ? <Trophy /> : page === 'CTO Watch' ? <Users /> : <Compass />}
+        <h2>{page === '发现' ? 'MemeRadar' : page}</h2>
+        <button aria-label="刷新数据" onClick={refresh} disabled={busy}>
+          <RefreshCw size={17} className={busy ? 'spin' : ''} />
+        </button>
+      </div>
+      {Object.entries(errors)
+        .filter(([k, v]) => v && feeds.includes(k))
+        .map(([k]) => (
+          <p key={k}>
+            {
+              {
+                coverage: '扩展交易池',
+                archive: '核验历史',
+                claims: '承诺采集',
+                x: 'GeckoTerminal',
+                okx: 'OKX X Layer 热榜',
+                block: 'X Layer RPC',
+                pump: 'Pump.fun',
+                cto: 'DEX Screener',
+              }[k]
+            }{' '}
+            暂不可用，已有内容可能过期。
+          </p>
+        ))}
+      {page === '发现' && (
+        <nav className="discover-tabs">
+          {['全部', 'Pump.fun', 'X Layer'].map((f) => (
+            <button key={f} className={filter === f ? 'active' : ''} onClick={() => { choose(f); more(24) }}>
+              {f === 'Pump.fun' ? 'Pump.fun + PumpSwap' : f} · {f === '全部' ? activePump.length + activeX.length : f === 'X Layer' ? activeX.length : activePump.length}
+            </button>
+          ))}
+        </nav>
+      )}
+      {page === 'CTO Watch' && (
+        <p>DEX Screener 收录的 Solana 社区接管申领。申领本身不能证明链上权限已经移交。</p>
+      )}
+      {page === 'MemeLeague' ? (
+        wallet === undefined ? (
+          <p>正在读取登录状态…</p>
+        ) : (
+          <League
+            key={wallet || 'guest'}
+            {...{ wallet, pump, open, verify, Avatar }}
+            legacy={wallet ? {} : votes}
+            refreshing={busy}
+          />
+        )
+      ) : (
+        grid(page === '发现' ? list.slice(0,shown) : list)
+      )}
+      {page === '发现' && list.length > shown && <button className="heat-more" onClick={() => more(shown+24)}>加载更多 · {shown} / {list.length}</button>}
+      {page==='发现' && (
         <div className="watch">
           <Background open={open} />
           {linked.length > 0 && (
@@ -599,118 +691,17 @@ function App() {
           )}
         </div>
       )}
-      <div className="row title">
-        {home ? (
-          <Radio />
-        ) : page === 'MemeLeague' ? (
-          <Trophy />
-        ) : page === 'CTO Watch' ? (
-          <Users />
-        ) : (
-          <Compass />
-        )}
-        <h2>{home ? 'X Layer 活跃项目' : page === '发现' ? 'MemeRadar' : page}</h2>
-        <button aria-label="刷新数据" onClick={refresh} disabled={busy}>
-          <RefreshCw size={17} className={busy ? 'spin' : ''} />
-        </button>
-        {home && (
-          <button className="right" onClick={() => nav('发现')}>
-            查看全部 <ArrowRight size={18} />
-          </button>
-        )}
-      </div>
-      {Object.entries(errors)
-        .filter(([, v]) => v)
-        .map(([k]) => (
-          <p key={k}>
-            {
-              {
-                coverage: '扩展交易池',
-                archive: '核验历史',
-                claims: '承诺采集',
-                x: 'GeckoTerminal',
-                okx: 'OKX X Layer 热榜',
-                block: 'X Layer RPC',
-                pump: 'Pump.fun',
-                cto: 'DEX Screener',
-              }[k]
-            }{' '}
-            暂不可用，已有内容可能过期。
-          </p>
-        ))}
-      {page === '发现' && (
-        <nav>
-          {['全部', 'Pump.fun', 'X Layer'].map((f) => (
-            <button key={f} className={filter === f ? 'active' : ''} onClick={() => { choose(f); more(24) }}>
-              {f === 'Pump.fun' ? 'Pump.fun + PumpSwap' : f} · {f === '全部' ? activePump.length + activeX.length : f === 'X Layer' ? activeX.length : activePump.length}
-            </button>
-          ))}
-        </nav>
-      )}
-      {page === 'CTO Watch' && (
-        <p>DEX Screener 收录的 Solana 社区接管申领。申领本身不能证明链上权限已经移交。</p>
-      )}
-      {page === 'MemeLeague' ? (
-        wallet === undefined ? (
-          <p>正在读取登录状态…</p>
-        ) : (
-          <League
-            key={wallet || 'guest'}
-            {...{ wallet, pump, open, verify, Avatar }}
-            legacy={wallet ? {} : votes}
-            refreshing={busy}
-          />
-        )
-      ) : (
-        grid(home ? activeX.slice(0, 3) : page === '发现' ? list.slice(0,shown) : list)
-      )}
-      {page === '发现' && list.length > shown && <button className="heat-more" onClick={() => more(shown+24)}>加载更多 · {shown} / {list.length}</button>}
-      {home && (
-        <>
-          <div className="row title">
-            <h2>X Layer 主网</h2>
-            {block && (
-              <a
-                className="right"
-                target="_blank"
-                rel="noreferrer"
-                href={'https://www.oklink.com/x-layer/block/' + block.height}
-              >
-                <Blocks size={18} />#{block.height} · {block.count} 笔交易 ↗
-              </a>
-            )}
-          </div>
-
-          <p>
-            区块时间 {time(block?.time)} ·{' '}
-            {x[0]?.directoryTime
-              ? '部分池行情受限，目录采集于 ' +
-                time(x[0].directoryTime) +
-                '，目录不参与排名。'
-              : '行情来自 GeckoTerminal 与 OKX，已筛除常见稳定币，仍可能包含非 Meme 资产。'}
-          </p>
-          <div className="row title"><h2>Pump.fun + PumpSwap</h2></div>
-          {grid(activePump.slice(0,3))}
-          <div className="row title">
-            <h2>社区接管动态</h2>
-            <button className="right" onClick={() => nav('CTO Watch')}>
-              CTO Watch <ArrowRight size={18} />
-            </button>
-          </div>
-          {cto.slice(0, 4).map((a) => (
-            <button key={a.id} className="feed" onClick={() => open(a)}>
-              <Avatar p={a} />
-              <b>{a.symbol}</b>
-              <small>{time(a.claim)}</small>
-              <ChevronRight />
-            </button>
-          ))}
-        </>
-      )}
-      {home && <Explore verify={verify} />}
+      {page==='发现' && <>
+        <p>行情来自 GeckoTerminal 与 OKX，已筛除常见稳定币，仍可能包含非 Meme 资产。{x[0]?.directoryTime && '部分池行情受限，目录采集于 '+time(x[0].directoryTime)+'，目录不参与排名。'}</p>
+        <Explore verify={verify}/>
+      </>}
+      </>}
       <footer>memeproof.fun　·　每分钟尝试刷新　·　历史履约无法保证投资安全</footer>
       </div>
-      {verifying && <Verifier initial={verifying === true ? null : verifying} close={() => verify(null)} />}
+      {verifying && <Verifier initial={verifying === true ? null : verifying} close={() => {
+        if(location.hash==='#verify'||new URLSearchParams(location.search).has('tx')) history.replaceState(null,'','/')
+        verify(null)
+      }} />}
       {p && (
         <div className={p.archive ? "shade" : "mp-detail"} onMouseDown={(e) => p.archive && e.target === e.currentTarget && open(null)}>
           {!p.archive && <div className="row trail"><button onClick={()=>open(null)}>← 返回列表</button><b>{p.id.startsWith('0x')?'X Layer · 196':'Solana'} / 代币档案</b><button onClick={()=>copy(location.origin+tokenPath(p.id))}>分享档案 <Share2 size={15}/></button></div>}

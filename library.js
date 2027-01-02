@@ -1,3 +1,4 @@
+import { specimens } from './specimens.js'
 import {sample} from './samples.js'
 import { pool } from './cloud.js'
 import { cat, featured } from './metrics.js'
@@ -32,7 +33,13 @@ export async function remember(receipt) {
     receipt,
   ])
 }
-const initial = [cat, featured].map(metadata)
+const initial = [cat, featured].map((file) => {
+  const entry = metadata(file)
+  const deployment = specimens.find((item) => item.digest === entry.digest)
+  if (!deployment) return entry
+  const { txid, addr, block } = deployment
+  return { ...entry, txid, addr, block }
+})
 export async function library() {
   if (!pool) return initial
   const { rows } = await pool.query(

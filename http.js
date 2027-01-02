@@ -27,6 +27,7 @@ const routes = {
   dna: validAddress,
   statement: validAddress,
   archive: (q) => !q || digest.test(q),
+  transaction: (q) => /^0x[a-f0-9]{64}$/i.test(q),
   stored: (q) => digest.test(q),
   anchor: (q) => /^0x[0-9a-f]{64}(:0x[0-9a-fA-F]{64})?$/.test(q),
   proof: (q) => validAddress(q) || address.test(q),
@@ -159,7 +160,7 @@ export function apiHandler({
       return send(413, { error: '请求过大' })
     const costly =
       req.method === 'POST' ||
-      ['wallets','funds','universe','action','layer','candles', 'native', 'dna', 'passport', 'alertproof', 'statement', 'anchor', 'report', 'proof'].includes(name) ||
+      ['wallets','funds','universe','action','layer','candles', 'native', 'dna', 'passport', 'alertproof', 'statement', 'anchor', 'report', 'proof', 'transaction'].includes(name) ||
       (name === 'claims' && q)
     const release = name==='wallets'&&!q ? publicFeed(clientAddress(req,trustCloudflare),1) : acquire(clientAddress(req, trustCloudflare), costly ? 12 : 1)
     if (!release) {

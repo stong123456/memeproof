@@ -1,3 +1,4 @@
+import { readDeployment } from './public-proof.js'
 import {protocolTick} from './protocol-index.js'
 import {archive,indexFlows} from './flow-history.js'
 import {walletFeed,walletTick} from './wallet-network.js'
@@ -61,6 +62,11 @@ async function api(path, q, local = false) {
     const rows=(await coverage()).rows.filter(p=>p.id===id && p.pool)
     return rows.length?rows:api('search',id)
   })
+  // Optional read-only public feeds for demos without the index database. No addresses or user headers.
+  if (!accountPool && process.env.MEMEPROOF_PUBLIC_INDEX === '1') {
+    if (!q && (path === 'radar' || path === 'wallets')) return read('https://memeproof.fun/api/' + path)
+    if (path === 'buybacks' && ['24h','7d','30d','all'].includes(q)) return read('https://memeproof.fun/api/buybacks?q=' + q)
+  }
   if(path==='wallets')return walletFeed(accountPool,q.toLowerCase())
   if(path==='funds')return funds(accountPool,rpc,q.toLowerCase())
   if(path==='radar')return radar(accountPool)
@@ -123,6 +129,7 @@ async function api(path, q, local = false) {
       return {}
     }
   }
+  if (path === 'transaction') return readDeployment(q, rpc)
   if (path === 'anchor') return anchor(q, rpc)
   if (path === 'watch') return stats(q)
   if (path === 'events') {

@@ -1,3 +1,4 @@
+import { PublicProof, ShareProof } from './PublicProof.jsx'
 import { decisions } from './passport.js'
 import React, { useRef, useState } from 'react'
 import {
@@ -183,6 +184,7 @@ function Result({ file, receipt, snapshot, fingerprint }) {
                 X Layer · #{result.height}
                 <ArrowUpRight size={16} />
               </a>
+              {result.anchor?.addr && <ShareProof txid={result.anchor.txid}/>}
               {result.anchor?.addr ? (
                 <a
                   href={'https://www.oklink.com/x-layer/tx/' + result.anchor.txid}
@@ -210,6 +212,7 @@ function Result({ file, receipt, snapshot, fingerprint }) {
 export default function Verifier({ initial, close }) {
   const dialog = useRef(null)
   const input = useRef(null)
+  const [record, setRecord] = useState(null)
   const [data, show] = useState(null)
   const [error, fail] = useState('')
   const [loading, spin] = useState(false)
@@ -267,6 +270,7 @@ export default function Verifier({ initial, close }) {
             <X />
           </button>
         </div>
+        {!initial && <PublicProof receipt={data?.receipt} record={record} setRecord={setRecord}/>}
         <p>凭证内容仅在本机解析。文件自带的区块信息不作为验证依据。</p>
         <input
           ref={input}

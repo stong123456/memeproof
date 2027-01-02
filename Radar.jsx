@@ -1,7 +1,6 @@
 import React, { useState } from 'react'
 import {
   ArrowUpRight,
-  ArrowRight,
   Radio,
   RefreshCw,
   ChevronDown,
@@ -11,7 +10,6 @@ import {
   Boxes,
   Check,
   ListFilter,
-  ShieldCheck,
 } from 'lucide-react'
 
 const time = (n) => new Date(n).toLocaleString('zh-CN', { hour12: false })
@@ -28,10 +26,10 @@ function Status({ status }) {
   )
 }
 
-export function Radar({ db, busy, refresh, errors, open, Avatar, verify }) {
+export function Radar({ db, busy, refresh, errors, open, Avatar, children }) {
   const [filter, select] = useState('全部类型')
   const [more, expand] = useState(false)
-  const { claims, pump = [], block } = db
+  const { claims, pump = [] } = db
   const rows = (claims?.feed || []).flatMap((p) => p.claims.map((c, i) => ({ p, c, i })))
   const types = [...new Set(['全部类型', ...rows.map(({ c }) => c.kind), filter])]
   const visible = rows.filter(({ c }) => filter === '全部类型' || filter === c.kind)
@@ -117,41 +115,7 @@ export function Radar({ db, busy, refresh, errors, open, Avatar, verify }) {
           未经项目方签名
         </p>
       </div>
-      <div className="side">
-        <div className="pq-card">
-          <img src="/proof.svg" alt="" />
-          <span className="protocol">
-            <ShieldCheck size={15} /> ML-DSA-65
-          </span>
-          <h2>抗量子凭证</h2>
-          <p>
-            核对签名与原始快照，
-            <br />在 X Layer 主网复验。
-          </p>
-          <button className="black" onClick={() => verify(true)}>
-            <ScanLine size={18} />
-            验证凭证
-            <ArrowRight size={18} />
-          </button>
-        </div>
-        <div className="network">
-          <Boxes size={22} />
-          <b>X Layer 主网</b>
-          {block ? (
-            <a
-              href={'https://www.oklink.com/x-layer/block/' + block.height}
-              target="_blank"
-              rel="noreferrer"
-              title={time(block.time)}
-            >
-              {errors.block ? '上次 ' : ''}#{block.height}
-              <ArrowUpRight size={15} />
-            </a>
-          ) : (
-            <small>{errors.block ? '暂不可用' : '同步中…'}</small>
-          )}
-        </div>
-      </div>
+      {children}
     </div>
   )
 }

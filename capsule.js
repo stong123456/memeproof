@@ -8,7 +8,7 @@ export function deployment({ digest, publicKey }, request) {
 }
 
 // Caller has already checked chain 196 and rebuilt the calldata from a verified signature.
-export async function matchDeployment(txid, { data, record }, rpc) {
+export async function matchDeployment(txid, { data, record }, rpc, transaction) {
   if (!/^0x[0-9a-f]{64}$/i.test(txid)) throw Error('交易哈希格式错误')
   const receipt = await rpc('eth_getTransactionReceipt', [txid])
   if (receipt === null) return { pending: true, txid }
@@ -24,7 +24,7 @@ export async function matchDeployment(txid, { data, record }, rpc) {
     throw Error('未匹配成功的合约部署')
   const [code, tx, block] = await Promise.all([
     rpc('eth_getCode', [addr, 'latest']),
-    rpc('eth_getTransactionByHash', [txid]),
+    transaction ?? rpc('eth_getTransactionByHash', [txid]),
     rpc('eth_getBlockByNumber', [receipt.blockNumber, false]),
   ])
   if (
