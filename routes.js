@@ -1,3 +1,4 @@
+import {runtimeProfile} from './fingerprint.js'
 import {formatUnits,parseUnits} from 'ethers'
 export const routers={
  "0x196fa5aabd4fae32be6adeddd9e69ee3a55138d9": "0x608618e0daa77f5ce18772eab3a8beac56def000",
@@ -146,18 +147,24 @@ export async function accountRoute(f,token,logs,height,rpc,decimals,pairIndex){
     '钩子 OKB 账本 · 期初 '+fmt(start)+' + 手续费入账 '+fmt(incoming)+' − 回购扣账 '+fmt(spent)+' = 期末 '+fmt(end)+'。净动用存量 '+fmt(net)+' OKB。手续费含多个分配项，无法区分具体批次。':
     '钩子代币账本 · 期初 '+formatUnits(start,decimals)+' − 转入黑洞 '+f.amount+' = 期末 '+formatUnits(end,decimals)+'。未发现同笔回购。'}
  }
- if(f.kind==='兑换后转黑洞'&&token==='0x8d03584c698edd8bb9e53491158dbfe328460838'){
+ if(f.kind==='兑换后转黑洞'){
    const burnLog=logs.find(l=>l.address===token&&l.topics[0]===transfer&&l.topics[2]===dead)
    const tx=await rpc('eth_getTransactionByHash',[burnLog.transactionHash])
    const router='0x2327efd99f1cb2a20e534563fc3c8034f7a6cff1'
    if(tx?.hash!==burnLog.transactionHash||tx.blockHash!==burnLog.blockHash||tx.to!==router||!/^0xc2019d42[a-f0-9]{320}$/.test(tx.input))return f
    const [asset,paid,min,to]=words({data:'0x'+tx.input.slice(10)})
-   const swapLog=logs.find(l=>l.address===manager&&l.topics[0]===swap&&l.topics[1]==='0x6779430ea2298fe578833d37a22957a817da2792afe56509f25e06ef3ea1ff9d'&&l.topics[2]===pad(router))
+   const swaps=logs.filter(l=>l.address===manager&&l.topics[0]===swap&&l.topics[2]===pad(router))
+   if(swaps.length!==1)return f
+   const swapLog=swaps[0]
+   if(token===ixToken&&swapLog.topics[1]!=='0x6779430ea2298fe578833d37a22957a817da2792afe56509f25e06ef3ea1ff9d')return f
    const trade=logs.find(l=>l.address==='0xe6962a9523ae386c231b195892f0c6cd478ae8ec'&&l.topics[0]==='0xb426285c5b5aff19571e1707b119c178944655900009a5fd682c1332860d10ec'&&l.topics[1]===pad(token)&&l.topics[2]===pad(tx.from))
    const [actor,side,input,amount,a,b]=words(trade)
    const [delta,out]=words(swapLog)
    if(actor!==BigInt(router)||asset!==BigInt(token)||side!==1n||to!==BigInt(dead)||min>burn||burn!==out||out!==amount||!paid||paid!==BigInt(tx.value)||paid!==input||paid!==a+b-BigInt.asIntN(256,delta))return f
-   const auth=await attestIssuer(tx,rpc).catch(()=>null)
+   const profile=await runtimeProfile(f.kind,height,rpc)
+   if(!profile)return f
+   f={...f,profile}
+   const auth=token===ixToken?await attestIssuer(tx,rpc).catch(()=>null):null
    if(auth)return {...f,...auth,kind:'发行钱包回购转黑洞',input:fmt(paid),method:'付款地址 '+tx.from+' 与创建交易发起人及发行事件记录一致。'+(auth.feeTx?'该地址此前领取 '+auth.claimed+' OKB，已核对扣除网络费后的余额变化。':'此前的费用领取暂未核实。')+'余额混用，不能据此确认资金批次、控制人或 0.4% 承诺兑现。'}
    return {...f,accounted:true,walletPaid:fmt(paid),method:'钱包 '+tx.from+' 支付 '+fmt(paid)+' OKB，净兑换与费用合计一致，所得直接转入黑洞。未验证项目方身份及手续费归属。'}
  }

@@ -12,7 +12,7 @@ export async function archive(pool,id,symbol,claims){
  select $1,c->>'txid',$2,(c->>'at')::bigint,c from jsonb_array_elements($3::jsonb) c
  on conflict(mint,txid) do update set symbol=coalesce(excluded.symbol,h.symbol),claim=excluded.claim,at_ms=excluded.at_ms
  where h.claim->>'blockHash' <> excluded.claim->>'blockHash' or
- (h.claim is distinct from excluded.claim and
+ (h.claim is distinct from excluded.claim and (not (h.claim ? 'profile') or excluded.claim ? 'profile') and
  (not (h.claim ? 'feeTx') or excluded.claim ? 'feeTx') and
  (h.claim->>'reconciled' is distinct from 'true' or excluded.claim->>'reconciled'='true') and
  (h.claim->>'accounted' is distinct from 'true' or excluded.claim->>'accounted'='true' or excluded.claim ? 'issuer'))`,[id,symbol,JSON.stringify(rows)])

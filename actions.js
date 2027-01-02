@@ -1,4 +1,4 @@
-import {routerFingerprint} from './fingerprint.js'
+import {runtimeProfile,routerFingerprint} from './fingerprint.js'
 import {detect,reconcile,accountRoute} from './routes.js'
 import {feeFlow} from './fee-flow.js'
 import {Interface,id as hash,formatUnits,parseUnits} from 'ethers'
@@ -74,7 +74,13 @@ export async function inspectTx(token,txid,rpc){
  else {
    const profile=await routerFingerprint(token,logs,r.blockNumber,rpc)
    const route=detect(token,logs,Number(decimals),profile)
-   if(route?.kind==='池内转黑洞'){
+   if(route?.kind.startsWith('钩子')){
+     const match=await runtimeProfile(route.kind,r.blockNumber,rpc)
+     if(match){
+       route.profile=match
+       facts.push(await accountRoute(route,token,logs,r.blockNumber,rpc,decimals).catch(()=>route))
+     }
+   }else if(route?.kind==='池内转黑洞'){
      const pair=await Promise.all(['token0','token1'].map(k=>call(route.from,k)))
      if(pair.includes(token)&&pair.every(Boolean)&&pair[0]!==pair[1])facts.push(await accountRoute(route,token,logs,r.blockNumber,rpc,decimals,pair.indexOf(token)).catch(()=>route))
    }else if(route)facts.push(await accountRoute(route,token,logs,r.blockNumber,rpc,decimals).catch(()=>route))

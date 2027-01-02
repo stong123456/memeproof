@@ -57,9 +57,17 @@ export function feeFlow(token,logs){
  const sizes=[2,3,6,5,1,1,2,2]
  if(steps.some((l,j)=>!/^0x[0-9a-f]+$/.test(l.data)||l.data.length!==sizes[j]*64+2))return
  const words=l=>l.data.slice(2).match(/.{64}/g).map(w=>BigInt('0x'+w))
+ const extra=logs.filter(l=>l.address==='0x706abf73bfed7f6ed59250a2b0496af3f9f4215d'&&l.topics[0]===sequence[0][1]&&l.topics[1]===pad(controller))
+ if(extra.length>1)return
+ let native=0n
+ if(extra.length){
+  const l=extra[0]
+  if(logs.indexOf(l)>=logs.indexOf(split)||!/^0x[a-f0-9]{128}$/.test(l.data)||words(l)[1]!==0n)return
+  native=words(l)[0]
+ }
  const [currency,gross]=words(collect),[budget,x,y]=words(split),[input,out]=words(final)
  const [side,paid,bought,fee]=words(trade),[delta,receivedRaw]=words(swap)
- if(currency!==0n||budget<=0n||gross!==budget+x+y||side!==1n||input!==paid||input<=fee||fee!==input/100n||
+ if(currency!==0n||budget<=0n||gross+native!==budget+x+y||side!==1n||input!==paid||input<=fee||fee!==input/100n||
  BigInt.asIntN(256,delta)!==fee-input||receivedRaw!==out||bought!==out||out!==BigInt(burn.data)||out===0n)return
  return {kind:'手续费回购转黑洞',from:router.address,to:'0x'+sink.slice(-40),amount:formatUnits(out,18),input:formatUnits(input,18),allocated:formatUnits(budget,18),exact:budget===input,direct:false,
  method:'同笔费用分配、兑换与等量转入黑洞已核对。'+(budget===input?'本次分配与回购支出一致。':'本次分配与回购支出不同，余额来源未核实。')+'不证明总供应下降。'}

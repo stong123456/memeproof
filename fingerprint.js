@@ -30,3 +30,16 @@ export async function routerFingerprint(token,logs,height,rpc){
  if(sha256(target)!==implementationSha)return
  return {family:'Xeno · 回购路由',router,implementation:impl,routerHash:keccak256(code),implementationHash:keccak256(target)}
 }
+
+const runtime=new Map([
+ ['钩子回购转黑洞',['0x191de0cb778aa85c35af385e1fe0ac82bdf6eacc','17a353ecd7bf91b537807b95f4fc43457a4c1f9d24d63b3b0a95027d189b03f3','手续费钩子 · 回购']],
+ ['钩子转黑洞',['0xf7f1e3c61d1e1cbd513628689498353c693a03a0','76fa271351c8cc958d9a5fad6138f8e628ce9e43ac92f8c8a9f7de4657f73e0c','代币钩子 · 转黑洞']],
+ ['兑换后转黑洞',['0x2327efd99f1cb2a20e534563fc3c8034f7a6cff1','9b503639aa56e244ee1c1aae569eecbdb8706f28459725a6485d0dd46ac29177','钱包路由 · 兑换']]
+])
+export async function runtimeProfile(kind,height,rpc){
+ const rule=runtime.get(kind)
+ if(!rule)return
+ const [router,digest,family]=rule
+ const code=await rpc('eth_getCode',[router,height])
+ if(sha256(code)==='0x'+digest)return {router,routerHash:keccak256(code),family}
+}

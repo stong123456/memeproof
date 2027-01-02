@@ -22,7 +22,7 @@ async function scan(pool,rpc,head,name,edge,limit){
  const live=name==='protocolLive'
  for(let i=0;i<limit;i++){
   const start=live?edge+1:Math.max(0,edge-99),end=live?Math.min(head,edge+100):edge
-  if(start>end||end>head||(!live&&end<head-86400))break
+  if(start>end||end>head||(!live&&end<head-604800))break
   const logs=await rpc('eth_getLogs',[{fromBlock:hex(start),toBlock:hex(end),topics:[[launch,initialize,buyback,hookBuy,hookBurn]]}])
   if(!Array.isArray(logs)||logs.some(l=>!(Number(l.blockNumber)>=start&&Number(l.blockNumber)<=end)))throw Error('range')
   const {projects,events}=classify(logs)
@@ -41,6 +41,7 @@ async function verify(pool,rpc,e,archive){
  if(r.blockHash!==e.block_hash||r.height!==Number(e.height))throw Error('fork')
  const [claim]=mechanism([r],[],mint)
  if(!claim||e.kind==='router'&&!claim.profile&&!claim.buyback)return
+ if(e.kind==='sink'&&!claim.buyback&&!claim.accounted&&!claim.profile)return
  const meta=await metadata(mint,hex(r.height),rpc)
  await archive(pool,mint,meta.symbol,[claim])
  const p=claim.profile
@@ -61,13 +62,14 @@ export async function protocolTick(pool,rpc,archive){
   const head=Number(await rpc('eth_blockNumber'))-12
   if(!Number.isSafeInteger(head)||head<100)return
   const cursors=Object.fromEntries((await pool.query('select name,height from mp.flow_cursor')).rows.map(r=>[r.name,Number(r.height)]))
-  for(const name of ['protocolBack','protocolLive']){
-   await scan(pool,rpc,head,name,cursors[name]??head-1,name==='protocolLive'?4:3).catch(err=>console.warn(name,err.code||'range pending'))
+  for(const name of ['protocolLive','protocolBack']){
+   await scan(pool,rpc,head,name,cursors[name]??head-1,name==='protocolLive'?5:5).catch(err=>console.warn(name,err.code||'range pending'))
   }
-  const {rows}=await pool.query('select * from mp.chain_events where not done and retry_at<=now() order by retry_at,height desc limit 10')
+  const {rows}=await pool.query('select * from mp.chain_events where not done and retry_at<=now() order by retry_at,height desc limit 20')
   for(const e of rows){
    let ok=false
-   try{await verify(pool,rpc,e,archive);ok=true}catch(err){console.warn('event pending',e.txid,err.code||'rpc')}
+   try{if(e.kind!=='sink'||!(await pool.query("select 1 from mp.flow_history where mint=$1 and txid=$2 and claim->>'blockHash'=$3",[e.mint,e.txid,e.block_hash])).rowCount)await verify(pool,rpc,e,archive)
+    ok=true}catch(err){console.warn('event pending',e.txid,err.code||'rpc')}
    await pool.query("update mp.chain_events set done=$4,attempts=attempts+1,retry_at=now()+interval '1 minute'*least(360,power(2,least(attempts,9))) where mint=$1 and txid=$2 and kind=$3 and not done",[e.mint,e.txid,e.kind,ok])
   }
  }finally{running=false}

@@ -865,7 +865,7 @@ function LayerClaims({id,verify,onEvidence}){
  <a href={s.source} target="_blank" rel="noreferrer">OKX 合约资料 ↗</a>{' '}
  {safe(s.twitter)&&<a target="_blank" rel="noreferrer" href={s.twitter}>关联 X ↗</a>}
  {s.claims.find(c=>c.profile)?.profile&&<details className="finding"><summary>合约指纹 · {s.claims.find(c=>c.profile).profile.family}</summary>
- <p>交易所在区块的路由代码、实现合约和代币绑定均已匹配。仅证明对应交易的回购路径，不代表未来履约。</p>
+ <p>交易所在区块的合约代码与已识别版本匹配。具体资金路径见下方交易记录，不代表未来履约。</p>
  <code style={{overflowWrap:'anywhere'}}>{s.claims.find(c=>c.profile).profile.router}</code></details>}
  {s.ratio&&<div className="finding"><b>IXG · 0.4% 回购核验</b><p>已扫描区块 #{s.ratio.start} 至 #{s.ratio.end} · {s.ratio.trades} 笔成交，{s.ratio.buys} 笔发行钱包回购。</p><p>已观察比例 {s.ratio.ratio}% · {s.ratio.met?'该区间达到目标':'该区间暂低于目标'}，全期仍待核实。</p><details><summary>查看计算依据</summary><p>交易总额 {s.ratio.volume} OKB，按 0.4% 应回购 {s.ratio.target} OKB。已核实回购支出 {s.ratio.paid} OKB。</p><p>交易手续费 {s.ratio.fees} OKB，发行钱包领取 {s.ratio.claimed} OKB。买入按投入金额，卖出按净额加两项费用。只计算该交易池通过已识别路由从发行钱包直接买入并转至黑洞的交易。领取与支出可能跨期，不推定资金批次，不影响履约分。</p></details></div>}
  {s.description&&<blockquote>{s.description}</blockquote>}
