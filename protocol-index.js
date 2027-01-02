@@ -1,4 +1,5 @@
 import {launch,buyback,initialize,hookBuy,hookBurn,manager,hook,factory,pad,metadata} from './fingerprint.js'
+import {sample} from './radar.js'
 import {inspectTx} from './actions.js'
 import {mechanism} from './fee-flow.js'
 const zero=pad('0x0'),dead=pad('0xdead'),hex=n=>'0x'+n.toString(16)
@@ -37,9 +38,11 @@ async function scan(pool,rpc,head,name,edge,limit){
 }
 async function verify(pool,rpc,e,archive){
  const {mint,txid}=e
- const r=await inspectTx(mint,txid,rpc)
+ let logs
+ const r=await inspectTx(mint,txid,rpc,v=>{logs=v})
  if(r.blockHash!==e.block_hash||r.height!==Number(e.height))throw Error('fork')
  const [claim]=mechanism([r],[],mint)
+ if(!claim?.buyback&&!claim?.accounted)await sample(pool,rpc,r,logs,claim)
  if(!claim||e.kind==='router'&&!claim.profile&&!claim.buyback)return
  if(e.kind==='sink'&&!claim.buyback&&!claim.accounted&&!claim.profile)return
  const meta=await metadata(mint,hex(r.height),rpc)

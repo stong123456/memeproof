@@ -1,5 +1,6 @@
 import {protocolTick} from './protocol-index.js'
 import {archive,indexFlows} from './flow-history.js'
+import {radar} from './radar.js'
 import {buybacks} from './buybacks.js'
 import {universe} from './universe.js'
 import { browse, remember } from './library.js'
@@ -58,6 +59,7 @@ async function api(path, q, local = false) {
     const rows=(await coverage()).rows.filter(p=>p.id===id && p.pool)
     return rows.length?rows:api('search',id)
   })
+  if(path==='radar')return radar(accountPool)
   if(path==='buybacks')return buybacks(accountPool,q||'24h')
   if(path==='universe')return universe(rpc)
   if(path==='action'){

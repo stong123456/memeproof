@@ -21,7 +21,7 @@ const lower=s=>s?.toLowerCase()
 export function transfers(logs){
  return logs.filter(l=>!l.removed&&l.topics?.length===3&&l.topics[0]===event&&l.topics.slice(1).every(t=>/^0x0{24}[0-9a-f]{40}$/i.test(t))&&tx.test(l.data)).map(l=>({token:lower(l.address),from:'0x'+lower(l.topics[1].slice(-40)),to:'0x'+lower(l.topics[2].slice(-40)),raw:BigInt(l.data)})).filter(l=>l.raw>0n)
 }
-export async function inspectTx(token,txid,rpc){
+export async function inspectTx(token,txid,rpc,capture){
  token=lower(token);txid=lower(txid)
  if(!address.test(token)||!tx.test(txid)||Number(await rpc('eth_chainId'))!==196)throw Error('wrong chain')
  const [r,head]=await Promise.all([rpc('eth_getTransactionReceipt',[txid]),rpc('eth_blockNumber')])
@@ -85,6 +85,7 @@ export async function inspectTx(token,txid,rpc){
      if(pair.includes(token)&&pair.every(Boolean)&&pair[0]!==pair[1])facts.push(await accountRoute(route,token,logs,r.blockNumber,rpc,decimals,pair.indexOf(token)).catch(()=>route))
    }else if(route)facts.push(await accountRoute(route,token,logs,r.blockNumber,rpc,decimals).catch(()=>route))
  }
+ if(typeof capture==="function")capture(logs)
  return {token,txid,sender,height:Number(r.blockNumber),blockHash:block.hash,time:when,decimals:Number(decimals),facts,transfers:moves.length}
 }
 export function actionRule(text){

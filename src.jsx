@@ -1,3 +1,4 @@
+import {RadarPanel} from './RadarPanel.jsx'
 import {Buybacks} from './Buybacks.jsx'
 import { discoverable, uniqueMarkets } from './rank.js'
 import { imageSources } from './images.js'
@@ -556,6 +557,7 @@ function App() {
         </section>
       )}
       {home && <Heat {...{ db, errors, busy, Avatar, Chart, open, usd, xPools, combined }} />}
+      {home && <RadarPanel get={get}/>}
       {home && <Buybacks Avatar={Avatar} get={get}/>}
       {home && <Stats {...{ verify, copy, Avatar, usd }} />}
       {home && <Radar {...{ db, busy, refresh, errors, open, Avatar, verify }} />}

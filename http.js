@@ -16,6 +16,7 @@ const routes = {
   },
   market: (q) => address.test(q) || validAddress(q),
   buybacks:q=>!q||["24h","7d","30d","all"].includes(q),
+  radar:q=>!q,
   universe:q=>!q,
   action:q=>/^0x[0-9a-f]{40}:0x[0-9a-f]{64}$/i.test(q),
   layer: q=>address.test(q),
