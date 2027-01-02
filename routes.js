@@ -1,3 +1,4 @@
+import {ledgerSwap,pairSwap} from './swap-paths.js'
 import {launchDust} from './launch-dust.js'
 import {runtimeProfile} from './fingerprint.js'
 import {formatUnits,parseUnits} from 'ethers'
@@ -95,6 +96,8 @@ export function detect(token,logs,decimals,profile){
  if(!out)return
  const base={amount:formatUnits(out,decimals),from,to:'0x'+dead.slice(-40),direct:false}
  const find=(address,event,test=()=>true)=>logs.find(l=>l.address===address&&l.topics[0]===event&&test(l))
+ const extra=from===manager?ledgerSwap(token,logs,burn):pairSwap(token,logs,burn)
+ if(extra)return {...base,...extra}
  if(from!==manager){
   if(launchDust(token,logs,burn))return {...base,accounted:true,kind:'建池余量转黑洞',method:'发行量、建池转入和余量相符，仅为建池余量，不计回购或主动销毁。'}
   const sync=logs[logs.indexOf(burn)+1]
@@ -143,6 +146,13 @@ export async function accountRoute(f,token,logs,height,rpc,decimals,pairIndex){
  }
  const fmt=n=>formatUnits(n,18)
  const burn=parseUnits(f.amount,decimals)
+ if(f.kind==='交易池兑换转黑洞'){
+   if(pairIndex!==f.pairIndex)return f
+   const balance=(addr,h)=>call(token,'0x70a08231'+pad(addr).slice(2),h)
+   const [a,b,x,y]=await Promise.all([balance(f.from,before),balance(f.from,height),balance(f.to,before),balance(f.to,height)])
+   if(a-b!==burn||b!==BigInt(f.reserve)||y-x!==burn)return f
+   return {...f,accounted:true,method:f.method+' 已核对付款、储备同步和区块前后池与黑洞余额。'}
+ }
  if(['钩子转黑洞','兑换净额转黑洞'].includes(f.kind)){
    const balance=h=>call(token,'0x70a08231'+dead.slice(2),h)
    const [a,b]=await Promise.all([balance(before),balance(height)])
@@ -150,7 +160,7 @@ export async function accountRoute(f,token,logs,height,rpc,decimals,pairIndex){
  }
  if(f.kind==='钩子回购转黑洞'||f.kind==='钩子转黑洞'){
    const buy=!!f.input
-   const hook=buy?'0x191de0cb778aa85c35af385e1fe0ac82bdf6eacc':'0xf7f1e3c61d1e1cbd513628689498353c693a03a0'
+   const hook=f.executor||(buy?'0x191de0cb778aa85c35af385e1fe0ac82bdf6eacc':'0xf7f1e3c61d1e1cbd513628689498353c693a03a0')
    const currency=buy?zero:pad(token)
    const data='0x00fdd58e'+pad(hook).slice(2)+currency.slice(2)
    const [start,end]=await Promise.all([before,height].map(h=>call(manager,data,h)))
@@ -158,7 +168,7 @@ export async function accountRoute(f,token,logs,height,rpc,decimals,pairIndex){
    const spent=buy?parseUnits(f.input,18):burn
    if(start+incoming!==end+spent)return f
    const net=spent>incoming?spent-incoming:0n
-   return {...f,accounted:true,method:buy?
+   return {...f,accounted:true,method:f.executor&&buy?'已核对钩子期初、期末余额与本笔扣账，兑换输出与黑洞到账一致。未确认收入所属批次。':buy?
     '钩子 OKB 账本 · 期初 '+fmt(start)+' + 手续费入账 '+fmt(incoming)+' − 回购扣账 '+fmt(spent)+' = 期末 '+fmt(end)+'。净动用存量 '+fmt(net)+' OKB。手续费含多个分配项，无法区分具体批次。':
     '钩子代币账本 · 期初 '+formatUnits(start,decimals)+' − 转入黑洞 '+f.amount+' = 期末 '+formatUnits(end,decimals)+'。未发现同笔回购。'}
  }

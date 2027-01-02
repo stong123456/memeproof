@@ -1,4 +1,5 @@
 import {launch,buyback,initialize,hookBuy,hookBurn,manager,hook,factory,pad,metadata} from './fingerprint.js'
+import {ledgerHook,ledgerEvent} from './swap-paths.js'
 import {sample} from './radar.js'
 import {inspectTx} from './actions.js'
 import {mechanism} from './fee-flow.js'
@@ -10,11 +11,11 @@ export function classify(logs){
  const projects=new Map(),events=new Map()
  for(const l of valid){
   const [t,a,b,c]=l.topics,txid=l.transactionHash,height=Number(l.blockNumber)
-  const word=t===launch||t===buyback?a:b
+  const word=t===launch||t===buyback||t===ledgerEvent?a:b
   if(!/^0x0{24}[a-f0-9]{40}$/.test(word)||word===zero)continue
   const mint='0x'+word.slice(-40)
   if(t===launch&&l.address===factory&&pools.has(txid+l.data.slice(0,66)+a))projects.set(mint,{mint,txid,height})
-  const kind=t===buyback&&b===zero?'router':t===hookBuy&&l.address==='0x191de0cb778aa85c35af385e1fe0ac82bdf6eacc'?'hook':t===hookBurn&&l.address==='0xf7f1e3c61d1e1cbd513628689498353c693a03a0'&&a===dead&&c===dead?'burn':null
+  const kind=t===ledgerEvent&&l.address===ledgerHook?'ledger':t===buyback&&b===zero?'router':t===hookBuy&&l.address==='0x191de0cb778aa85c35af385e1fe0ac82bdf6eacc'?'hook':t===hookBurn&&l.address==='0xf7f1e3c61d1e1cbd513628689498353c693a03a0'&&a===dead&&c===dead?'burn':null
   if(kind)events.set(mint+txid,{mint,txid,height,kind,block_hash:l.blockHash})
  }
  return {projects:[...projects.values()],events:[...events.values()]}
@@ -24,7 +25,7 @@ async function scan(pool,rpc,head,name,edge,limit){
  for(let i=0;i<limit;i++){
   const start=live?edge+1:Math.max(0,edge-99),end=live?Math.min(head,edge+100):edge
   if(start>end||end>head||(!live&&end<head-604800))break
-  const logs=await rpc('eth_getLogs',[{fromBlock:hex(start),toBlock:hex(end),topics:[[launch,initialize,buyback,hookBuy,hookBurn]]}])
+  const logs=await rpc('eth_getLogs',[{fromBlock:hex(start),toBlock:hex(end),topics:[[launch,initialize,buyback,hookBuy,hookBurn,ledgerEvent]]}])
   if(!Array.isArray(logs)||logs.some(l=>!(Number(l.blockNumber)>=start&&Number(l.blockNumber)<=end)))throw Error('range')
   const {projects,events}=classify(logs)
   if(projects.length)await pool.query(`insert into mp.chain_projects as p(mint,family,first_block,last_block,example)

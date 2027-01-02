@@ -35,6 +35,7 @@ export async function routerFingerprint(token,logs,height,rpc){
 }
 
 const runtime=new Map([
+ ['ledger',['0xeecab927f012dab5be28558c24ac00451f6720cc','05ea64155c9cd288d5a14e9bac5ced387b05aec53e0381889ed6c73c7f5bdb2c','账本钩子 · 回购']],
  ['钩子回购转黑洞',['0x191de0cb778aa85c35af385e1fe0ac82bdf6eacc','17a353ecd7bf91b537807b95f4fc43457a4c1f9d24d63b3b0a95027d189b03f3','手续费钩子 · 回购']],
  ['钩子转黑洞',['0xf7f1e3c61d1e1cbd513628689498353c693a03a0','76fa271351c8cc958d9a5fad6138f8e628ce9e43ac92f8c8a9f7de4657f73e0c','代币钩子 · 转黑洞']],
  ['兑换后转黑洞',['0x2327efd99f1cb2a20e534563fc3c8034f7a6cff1','9b503639aa56e244ee1c1aae569eecbdb8706f28459725a6485d0dd46ac29177','钱包路由 · 兑换']]

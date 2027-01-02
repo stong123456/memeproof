@@ -23,3 +23,9 @@
 .bb-period{margin-top:12px}
 #buybacks details[open]{max-height:340px;overflow:auto}
 @media(max-width:520px){.bb-period button{font-size:12px;padding:7px 8px}}
+.bb-tools,.bb-tags{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
+.bb-tools input,.bb-tools select{border:1.5px solid #161616;border-radius:10px;padding:9px 12px;font:inherit;color:#161616;background:white;min-width:0;max-width:100%}
+.bb-tools input{flex:1 1 205px}
+.bb-tags span{background:#ece8ff;border-radius:6px;padding:4px 8px;font-size:12px;font-weight:650;color:#252039}
+.bb-tags span:nth-child(2){background:#fff4b3}
+.bb-tags span:last-child{background:#f3f2eb}

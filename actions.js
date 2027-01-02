@@ -1,3 +1,4 @@
+import {ledgerHook} from './swap-paths.js'
 import {runtimeProfile,routerFingerprint} from './fingerprint.js'
 import {detect,reconcile,accountRoute} from './routes.js'
 import {feeFlow} from './fee-flow.js'
@@ -75,14 +76,15 @@ export async function inspectTx(token,txid,rpc,capture){
    const profile=await routerFingerprint(token,logs,r.blockNumber,rpc)
    const route=detect(token,logs,Number(decimals),profile)
    if(route?.kind.startsWith('钩子')){
-     const match=await runtimeProfile(route.kind,r.blockNumber,rpc)
+     const match=await runtimeProfile(route.executor===ledgerHook?"ledger":route.kind,r.blockNumber,rpc)
      if(match&&(!route.executor||route.executor===r.to)){
        route.profile=match
-       facts.push(await accountRoute(route,token,logs,r.blockNumber,rpc,decimals).catch(()=>route))
+       const checked=await accountRoute(route,token,logs,r.blockNumber,rpc,decimals).catch(err=>{if(route.executor===ledgerHook)throw err;return route})
+       if(route.executor!==ledgerHook||checked.accounted)facts.push(checked)
      }
-   }else if(route?.kind==='池内转黑洞'){
+   }else if(route?.kind==='池内转黑洞'||route?.kind==='交易池兑换转黑洞'){
      const pair=await Promise.all(['token0','token1'].map(k=>call(route.from,k)))
-     if(pair.includes(token)&&pair.every(Boolean)&&pair[0]!==pair[1])facts.push(await accountRoute(route,token,logs,r.blockNumber,rpc,decimals,pair.indexOf(token)).catch(()=>route))
+     if((!route.quote||pair[1-route.pairIndex]===route.quote)&&pair.includes(token)&&pair.every(Boolean)&&pair[0]!==pair[1])facts.push(await accountRoute(route,token,logs,r.blockNumber,rpc,decimals,pair.indexOf(token)).catch(()=>route))
    }else if(route)facts.push(await accountRoute(route,token,logs,r.blockNumber,rpc,decimals).catch(()=>route))
  }
  if(typeof capture==="function")capture(logs)

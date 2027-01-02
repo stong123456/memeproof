@@ -35,7 +35,7 @@ export function aggregate(rows){
    const key=id+buy
    if(!groups.has(key))groups.set(key,{id,symbol:symbol.slice(0,40),buy,rows:new Map()})
    const g=groups.get(key)
-   g.rows.set(c.txid,{txid:c.txid,block:c.block,at:c.at,amount:formatUnits(amount,18),paid:buy?formatUnits(paid,18):null,launch:c.launch,feeTx:c.feeTx,walletPaid:c.walletPaid,kind:c.kind})
+   g.rows.set(c.txid,{txid:c.txid,block:c.block,at:c.at,amount:formatUnits(amount,18),paid:buy?formatUnits(paid,18):null,launch:c.launch,feeTx:c.feeTx,walletPaid:c.walletPaid,kind:c.kind,accounted:!!(c.accounted||c.exact||c.reconciled)})
   }
  }
  const result=[]
