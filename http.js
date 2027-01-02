@@ -132,6 +132,7 @@ export function apiHandler({
   trustCloudflare = false,
 }) {
   const acquire = createLimiter()
+  const publicFeed = createLimiter({limit:30,concurrency:4})
   return async (req, res) => {
     res.setHeader('Content-Type', 'application/json; charset=utf-8')
     res.setHeader('Cache-Control', 'no-store')
@@ -160,7 +161,7 @@ export function apiHandler({
       req.method === 'POST' ||
       ['wallets','funds','universe','action','layer','candles', 'native', 'dna', 'passport', 'alertproof', 'statement', 'anchor', 'report', 'proof'].includes(name) ||
       (name === 'claims' && q)
-    const release = acquire(clientAddress(req, trustCloudflare), costly ? 12 : 1)
+    const release = name==='wallets'&&!q ? publicFeed(clientAddress(req,trustCloudflare),1) : acquire(clientAddress(req, trustCloudflare), costly ? 12 : 1)
     if (!release) {
       res.setHeader('Retry-After', '60')
       return send(429, { error: '请稍后再试' })

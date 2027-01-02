@@ -58,11 +58,11 @@ export function WalletNetwork({id='',get,saved=[],active=true,nav,verify,wallet}
  {!!unread.length&&<button onClick={()=>{const next=[...new Set([...mine.map(eventKey),...seen])].slice(0,500);mark(next);try{localStorage.setItem(key,JSON.stringify(next))}catch{}}}>关注提醒全部已读</button>}</div>{message&&<p>{message}</p>}</>}
  {!s&&!error&&<p>正在核对地址路径…</p>}
  {s&&<>
- {id&&(s.role?.issuer?<p>发行钱包 {addr(s.role.issuer)} · {tx(s.role.launch_tx,'发行凭证')}<br/>{s.role.hi?'转账扫描 #'+Math.max(Number(s.role.lo),Number(s.role.hi)-86400)+'–'+s.role.hi:'等待首次转账扫描'}</p>:<p>暂未核实发行钱包，无法判断关联卖出。</p>)}
+ {id&&(s.role?.issuer?<p>发行钱包 {addr(s.role.issuer)} · {tx(s.role.launch_tx,'发行凭证')}<br/>{s.role.hi?'转账扫描（直接卖出另取成交索引）#'+Math.max(Number(s.role.lo),Number(s.role.hi)-86400)+'–'+s.role.hi:'等待首次转账扫描'}</p>:<p>暂未核实发行钱包，无法判断关联卖出。</p>)}
  <p>最多追踪两次转账。接收地址可能是个人、合约或服务商。资金往来无法证明同一人控制，也无法证明卖出的是此前收到的那批代币。</p>
  {!events.length&&(!id||s.role?.hi)&&<p>{only?'最近异动中暂无关注项目。':'已扫描范围内暂未匹配到路径。'}</p>}
  {events.map(e=><details key={eventKey(e)}>
- <summary><b>{title(e)}</b> {e.net&&Number(e.net).toPrecision(5)+' OKB'} · #{e.height} {!id&&short(e.mint)}</summary>
+ <summary><b>{title(e)}</b>{!id&&unread.includes(e)&&' · 未读'} {e.net&&Number(e.net).toPrecision(5)+' OKB'} · #{e.height} {!id&&short(e.mint)}</summary>
  <div className="wn-flow">{addr(e.issuer)}{e.path.map(h=><React.Fragment key={h.txid}><span>→</span>{addr(h.dst)}</React.Fragment>)}{e.net&&<strong>→ 卖出</strong>}</div>
  {e.path.map(h=><p key={h.txid}>{tx(h.txid,'转账 #'+h.height)} · {h.qty} 最小单位</p>)}
  {e.net&&<p>{tx(e.txid,'卖出凭证')} · 净兑换 {e.net} OKB</p>}

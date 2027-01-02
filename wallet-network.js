@@ -60,7 +60,13 @@ async function exits(pool,rpc){
  }
 }
 let busy=false
-export async function walletTick(pool,rpc){
+export async function walletTick(pool,node){
+ const rpc=async(...args)=>{
+  for(const ms of [120,1300,3000]){
+   await new Promise(resolve=>setTimeout(resolve,ms))
+   try{return await node(...args)}catch(e){if(ms===3000)throw e}
+  }
+ }
  if(busy)return
  busy=true
  try{
@@ -75,12 +81,14 @@ export async function walletTick(pool,rpc){
    const lo=group[0].hi==null?head-99:group[0].hi+1
    await scan(pool,rpc,group.filter(r=>r.hi===group[0].hi),lo,Math.min(head,lo+99))
   }
-  await exits(pool,rpc)
-  for(let i=0;i<6;i++){
+  await exits(pool,rpc).catch(()=>console.warn("Recipient checks pending"))
+  for(let i=0;i<10;i++){
    const group=rows.filter(r=>r.lo>Math.max(r.born,head-86400)).sort((a,b)=>b.lo-a.lo)
    if(!group.length)break
    const hi=group[0].lo-1
-   await scan(pool,rpc,group.filter(r=>r.lo===hi+1).slice(0,60),hi-99,hi,true)
+   const next=group.find(r=>r.lo<hi+1)?.lo
+   const lo=Math.max(hi-99,next??0)
+   await scan(pool,rpc,group.filter(r=>r.lo===hi+1).slice(0,60),lo,hi,true)
   }
  }finally{busy=false}
 }
