@@ -1,0 +1,10 @@
+.wn{margin:18px 0;padding:16px;border:2px solid #171717;border-radius:16px;background:#fffdf6;color:#171717;overflow-wrap:anywhere}
+.wn h3,.wn-flow,.wn-actions,.wn .heat-switch{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wn details{border-top:1px solid #dad7cb;padding:11px 0}
+.wn summary{font-size:14px;cursor:pointer}
+.wn summary b{background:#fff0a8;border-radius:5px;padding:3px}
+.wn-flow{margin:12px 0;padding:10px;background:#e7faef;border:1px solid;border-radius:10px;font-size:13px}
+.wn small{display:block;margin:12px 0}
+.wn p{font-size:14px;line-height:1.65}
+.wn button{max-width:100%}
+@media(max-width:500px){.wn{padding:10px}.wn button{font-size:12px}}

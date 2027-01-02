@@ -1,3 +1,4 @@
+import {WalletNetwork} from './WalletNetwork.jsx'
 import {Funds} from './Funds.jsx'
 import {RadarPanel} from './RadarPanel.jsx'
 import {Buybacks} from './Buybacks.jsx'
@@ -512,6 +513,7 @@ function App() {
       </header>
       <div className="mp-site-body" hidden={!!p && !p.archive}>
       {page === '我的关注' && banner}
+      <WalletNetwork key={'watch:'+wallet} {...{wallet,get,saved,nav,verify}} active={page==='我的关注'}/>
       <Alerts
         key={wallet || 'guest'}
         {...{ wallet, saved, notes, verify, open, nav }}
@@ -765,6 +767,7 @@ function App() {
                   <PumpGuide key={'PumpGuide:'+p.id} />
                 )}
                 {p.id.startsWith('0x')&&<Funds key={'funds:'+p.id} id={p.id} get={get} verify={verify}/>}
+                  {p.id.startsWith('0x')&&<WalletNetwork key={'network:'+p.id} id={p.id} get={get} verify={verify}/>}
                   <h3>承诺追踪</h3>
                 {p.id.startsWith('0x') ? (
                   <><LayerClaims key={'LayerClaims:'+p.id} id={p.id} verify={verify} onEvidence={setEvidence}/><TxReview key={'tx:'+p.id} id={p.id}/></>

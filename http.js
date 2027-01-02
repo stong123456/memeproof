@@ -19,6 +19,7 @@ const routes = {
   radar:q=>!q,
   universe:q=>!q,
   action:q=>/^0x[0-9a-f]{40}:0x[0-9a-f]{64}$/i.test(q),
+  wallets:q=>!q||address.test(q),
   funds:q=>address.test(q),
   layer: q=>address.test(q),
   native: (q) => address.test(q),
@@ -157,7 +158,7 @@ export function apiHandler({
       return send(413, { error: '请求过大' })
     const costly =
       req.method === 'POST' ||
-      ['funds','universe','action','layer','candles', 'native', 'dna', 'passport', 'alertproof', 'statement', 'anchor', 'report', 'proof'].includes(name) ||
+      ['wallets','funds','universe','action','layer','candles', 'native', 'dna', 'passport', 'alertproof', 'statement', 'anchor', 'report', 'proof'].includes(name) ||
       (name === 'claims' && q)
     const release = acquire(clientAddress(req, trustCloudflare), costly ? 12 : 1)
     if (!release) {

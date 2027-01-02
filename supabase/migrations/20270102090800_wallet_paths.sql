@@ -1,0 +1,13 @@
+create table mp.wallet_edges(mint text,txid text,idx int,height bigint,src text,dst text,qty numeric(90,0),primary key(mint,txid,idx));
+create index edge_sender on mp.wallet_edges(mint,src,height);
+create table mp.wallet_exits(mint text, txid text, idx int,height bigint,seller text,qty numeric(90,0),net numeric(90,0),primary key(mint,txid,idx));
+create table mp.wallet_scans(mint text primary key,lo bigint,hi bigint);
+alter table mp.wallet_edges enable row level security;
+grant select,insert,update on mp.wallet_edges to mp_backend;
+create policy wallet_edges_service on mp.wallet_edges for all to mp_backend using(true) with check(true);
+alter table mp.wallet_exits enable row level security;
+grant select,insert,update on mp.wallet_exits to mp_backend;
+create policy wallet_exits_service on mp.wallet_exits for all to mp_backend using(true) with check(true);
+alter table mp.wallet_scans enable row level security;
+grant select,insert,update on mp.wallet_scans to mp_backend;
+create policy wallet_scans_service on mp.wallet_scans for all to mp_backend using(true) with check(true);
