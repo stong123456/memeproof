@@ -1,5 +1,5 @@
 import {formatUnits,parseUnits} from 'ethers'
-import {factory,manager,launch,initialize,hook,pad} from './fingerprint.js'
+import {metadata,factory,manager,launch,initialize,hook,pad} from './fingerprint.js'
 import {ixg,ixgReport} from './ixg.js'
 import {fade} from './fee-flow.js'
 import {signSnapshot} from './seal.js'
@@ -64,6 +64,10 @@ async function resolve(pool,rpc,mint,head){
   const receipt=await rpc('eth_getTransactionReceipt',[l.transactionHash])
   if(receipt?.blockHash!==l.blockHash||receipt.transactionHash!==l.transactionHash)throw Error('launch')
   role=identity(mint,receipt)
+  if(role){
+   const edges=allocations(mint,receipt)
+   if(edges.length)await pool.query('insert into mp.wallet_edges select * from jsonb_populate_recordset(null::mp.wallet_edges,$1::jsonb) on conflict do nothing',[JSON.stringify(edges)])
+  }
  }
  await pool.query('insert into mp.fund_roles(mint,issuer,launch_tx,pool_id,venue,born) values($1,$2,$3,$4,$5,$6) on conflict(mint) do nothing',[mint,role?.issuer,role?.launch_tx,role?.pool_id,role?.venue,role?.born])
 }
@@ -114,7 +118,8 @@ async function recentIssuers(pool,rpc){
 async function roles(pool,rpc,head){
   const todo=await pool.query(`select h.mint from mp.flow_history h left join mp.fund_roles r using(mint)
    where r.mint is null and h.claim->>'buyback'='true' group by h.mint order by (h.mint=$1) desc,count(*) desc limit 2`,[ixg])
-  for(const {mint} of todo.rows)await resolve(pool,rpc,mint,head).catch(()=>console.warn('issuer pending',mint))
+  const active=await pool.query("select m.mint from mp.fund_moves m left join mp.fund_roles r using(mint) where m.kind='out' and r.mint is null group by m.mint order by count(*) desc limit 2")
+  for(const {mint} of [...todo.rows,...active.rows])await resolve(pool,rpc,mint,head).catch(()=>console.warn('issuer pending',mint))
 }
 async function confirm(pool,rpc){
   const candidates=await pool.query(`select m.*,r.issuer,r.pool_id,r.venue,r.born from mp.fund_moves m join mp.fund_roles r using(mint)
@@ -150,6 +155,11 @@ export async function trackFunds(pool,node){
   if(!Number.isSafeInteger(head)||head<1000)return
   await recentIssuers(pool,rpc).catch(()=>console.warn('Recent issuer pending'))
   await confirm(pool,rpc).catch(()=>console.warn('Sale pending'))
+  const names=await pool.query("select r.mint from mp.fund_roles r where issuer is not null and token_symbol is null order by exists(select from mp.fund_moves m where m.mint=r.mint and m.kind='sale') or exists(select from mp.wallet_exits x where x.mint=r.mint and net is not null) desc,random() limit 5")
+  for(const {mint} of names.rows){
+   const info=await metadata(mint,hex(head),rpc).catch(()=>null)
+   if(info)await pool.query('update mp.fund_roles set token_symbol=$2 where mint=$1',[mint,info.symbol])
+  }
   const discovery=roles(pool,rpc,head).catch(e=>console.warn('Roles pending',e.code))
   try{
   const {rows:[range]}=await pool.query('select min(lo) lo,max(hi) hi from mp.fund_ranges')

@@ -1,3 +1,4 @@
+import {ActivityBoard} from './ActivityBoard.jsx'
 import {WalletNetwork} from './WalletNetwork.jsx'
 import {Funds} from './Funds.jsx'
 import {RadarPanel} from './RadarPanel.jsx'
@@ -530,6 +531,7 @@ function App() {
               查承诺，<span>看兑现。</span>
             </h1>
             <h3>追踪 Meme 项目承诺，用链上证据核实履约情况。</h3>
+            <div className="proof-jump"><a href="#mainnet">X Layer 后量子存证 ↗</a><a href="#activity">开发者资金异动 ↓</a></div>
             <form onSubmit={search}>
               <Search size={22} />
               <input
@@ -559,10 +561,12 @@ function App() {
           </div>
         </section>
       )}
+      {home && <Stats {...{ verify, copy, Avatar, usd }} />}
+      {home && <ActivityBoard {...{Avatar,get,verify}}/>}
       {home && <Heat {...{ db, errors, busy, Avatar, Chart, open, usd, xPools, combined }} />}
       {home && <RadarPanel get={get}/>}
       {home && <Buybacks Avatar={Avatar} get={get}/>}
-      {home && <Stats {...{ verify, copy, Avatar, usd }} />}
+
       {home && <Radar {...{ db, busy, refresh, errors, open, Avatar, verify }} />}
       {home && (
         <div className="watch">

@@ -1,3 +1,4 @@
+import {activity} from './activity.js'
 import {formatUnits} from 'ethers'
 import {manager,factory,hook,pad} from './fingerprint.js'
 import {sale} from './funds.js'
@@ -49,7 +50,7 @@ async function exits(pool,rpc){
  where b.mint=m.mint and b.dst=m.recipient and b.height<=m.height and b.height>=m.height-86400
  and (b.src=r.issuer or exists(select from mp.wallet_edges a where a.mint=b.mint and a.src=r.issuer and a.dst=b.src and a.height<=b.height)))
  and not exists(select from mp.wallet_exits x where x.mint=m.mint and x.txid=m.txid and x.idx=m.idx)
- order by m.height desc limit 10`)
+ order by m.height desc limit 18`)
  for(const row of rows){
   const r=await rpc('eth_getTransactionReceipt',[row.txid])
   if(!r||r.transactionHash!==row.txid||Number(r.blockNumber)!==Number(row.height))continue
@@ -82,9 +83,10 @@ export async function walletTick(pool,node){
    await scan(pool,rpc,group.filter(r=>r.hi===group[0].hi),lo,Math.min(head,lo+99))
   }
   await exits(pool,rpc).catch(()=>console.warn("Recipient checks pending"))
-  for(let i=0;i<10;i++){
+  for(let i=0;i<12;i++){
    const group=rows.filter(r=>r.lo>Math.max(r.born,head-86400)).sort((a,b)=>b.lo-a.lo)
    if(!group.length)break
+   if(i%3===0)group.reverse()
    const hi=group[0].lo-1
    const next=group.find(r=>r.lo<hi+1)?.lo
    const lo=Math.max(hi-99,next??0)
@@ -96,16 +98,16 @@ const cache=new Map()
 export async function walletFeed(pool,id){
  const old=cache.get(id)
  if(old?.until>Date.now())return old.value
- const {rows:roles}=await pool.query(`select r.mint,r.issuer,r.launch_tx,r.attribution,s.lo,s.hi from mp.fund_roles r left join mp.wallet_scans s using(mint) where r.issuer is not null and ($1='' or r.mint=$1)`,[id])
+ const {rows:roles}=await pool.query(`select r.mint,r.issuer,r.born,r.token_symbol,r.launch_tx,r.attribution,s.lo,s.hi from mp.fund_roles r left join mp.wallet_scans s using(mint) where r.issuer is not null and ($1='' or r.mint=$1)`,[id])
  const {rows:edges}=await pool.query(`select e.* from mp.wallet_edges e join mp.fund_roles r using(mint) join mp.wallet_scans s using(mint)
  where ($1='' or e.mint=$1) and e.dst<>'0xbb8ca112ec75db02f9efec50593f99b7c4a74f3e' and e.height>=s.hi-86400 and e.height>=r.born and (e.src=r.issuer or exists(select from mp.wallet_edges a where a.mint=e.mint and a.src=r.issuer and a.dst=e.src and a.height<=e.height))`,[id])
  const {rows:out}=await pool.query("select * from mp.wallet_exits where net is not null and ($1='' or mint=$1)",[id])
- const {rows:direct}=await pool.query("select mint,height,recipient seller,txid,tokens net,idx,via from mp.fund_moves where kind='sale' and ($1='' or mint=$1) order by height desc limit 80",[id])
+ const {rows:direct}=await pool.query("select mint,height,recipient seller,txid,tokens net,idx,via from mp.fund_moves where kind='sale' and ($1='' or mint=$1) and height>(select max(hi)-86400 from mp.fund_ranges) order by height desc",[id])
  const events=[]
  for(const role of roles){
   const mint=role.mint,issuer=role.issuer
   const routes=paths(issuer,edges.filter(e=>e.mint===mint))
-  const emit=(type,path,x)=>events.push({type,via:x.via,mint,issuer,launch:role.launch_tx,path,height:Number(x.height),txid:x.txid,idx:x.idx,net:x.net?formatUnits(BigInt(x.net),18):null,qty:x.qty})
+  const emit=(type,path,x)=>events.push({type,born:Number(role.born),symbol:role.token_symbol,seller:x.seller,via:x.via,mint,issuer,launch:role.launch_tx,path,height:Number(x.height),txid:x.txid,idx:x.idx,net:x.net?formatUnits(BigInt(x.net),18):null,qty:x.qty})
   for(const p of routes)emit(p[0].origin==='allocation'&&p.length===1?'allocation':'transfer',p,p.at(-1))
   for(const x of out.filter(x=>x.mint===mint)){
    const p=linkExit(routes,x)
@@ -115,7 +117,11 @@ export async function walletFeed(pool,id){
  }
  events.sort((a,b)=>b.height-a.height||b.idx-a.idx)
  const buys=id?(await pool.query("select txid,(claim->>'block')::int height,claim->>'input' amount from mp.flow_history where mint=$1 and claim->>'buyback'='true' and claim ? 'input' order by at_ms desc limit 100",[id])).rows:[]
- const value=signSnapshot({buys,kind:'statement',section:'wallets',chain:196,token:id,checked:Date.now(),tracked:roles.filter(r=>r.hi).length,role:id?roles[0]:undefined,events:events.slice(0,id?60:150)})
+ const head=Number((await pool.query("select max(hi) h from mp.fund_ranges")).rows[0].h)
+ const sales=events.filter(e=>e.net)
+ const nearby=!id&&sales.length?(await pool.query(`select mint,txid,(claim->>'block')::int height,claim->>'input' amount from mp.flow_history where mint=any($1) and claim->>'buyback'='true' and (claim->>'block')::bigint>$2`,[[...new Set(sales.map(e=>e.mint))],head-86700])).rows:[]
+ const board=id?undefined:activity(sales,nearby,head).slice(0,40)
+ const value=signSnapshot({board,head,buys,kind:'statement',section:'wallets',chain:196,token:id,checked:Date.now(),tracked:roles.filter(r=>r.hi).length,role:id?roles[0]:undefined,events:events.slice(0,id?60:150)})
  if(cache.size>=128)cache.delete(cache.keys().next().value)
  cache.set(id,{until:Date.now()+20000,value})
  return value

@@ -20,7 +20,7 @@ export function Stats({ verify, copy, Avatar, usd }) {
   const [files, load] = useState([]),
     [query, search] = useState(''),
     [chain, filter] = useState('all'),
-    [limit, more] = useState(6)
+    [limit, more] = useState(2)
   const [data, set] = useState(null),
     [error, fail] = useState('')
   async function refresh() {
@@ -33,7 +33,8 @@ export function Stats({ verify, copy, Avatar, usd }) {
         signal: AbortSignal.timeout(12000),
       }).then((r) => r.json())
       if (!Array.isArray(list)) throw Error()
-      load(list)
+      const order=f=>f.digest===fartDigest?1:f.digest==='0xb5ad75e443b3a3c19633909f37df50b9b7d54b8c0c6b2ec8472f794ba08c4a4a'?0:2
+      load(list.sort((a,b)=>order(a)-order(b)))
       set(a)
       fail('')
     } catch {
@@ -61,6 +62,63 @@ export function Stats({ verify, copy, Avatar, usd }) {
   }, [ready])
   return (
     <div id="stats">
+      <div id="mainnet">
+        <div className="row title">
+          <h2>
+            <ShieldCheck />
+            X Layer 后量子代币存证库
+          </h2>
+          <b>
+            {new Set(files.map((f) => f.token)).size} 个代币 · {files.length} 份记录
+          </b>
+        </div>
+        <p>量子猫与 Fartcoin 的 ML-DSA-65 凭证可在主网只读复验，无需连接钱包。存证核对记录完整性，不代表代币安全。行情独立更新。</p>
+        <div className="library-tools">
+          <div>
+            {[
+              ['all', '全部'],
+              ['native', 'X Layer'],
+              ['dna', 'Pump.fun'],
+            ].map(([k, t]) => (
+              <button
+                key={k}
+                aria-pressed={k === chain}
+                onClick={() => {
+                  filter(k)
+                  more(2)
+                }}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+          <label>
+            <Search size={16} />
+            <input
+              type="search"
+              value={query}
+              placeholder="搜索名称、代币地址或交易哈希"
+              aria-label="搜索存证"
+              onChange={(e) => {
+                search(e.target.value)
+                more(2)
+              }}
+            />
+          </label>
+        </div>
+        {!matches.length && <p>{ready ? '没有匹配的存证' : error || '正在读取存证…'}</p>}
+        <div className="specimens">
+          {matches.slice(0, limit).map((m) => (
+            <Specimen key={m.digest} {...{ m, verify, copy, Avatar, usd, time: data?.time }} />
+          ))}
+        </div>
+        {matches.length > limit && (
+          <button className="heat-more" onClick={() => more(limit + 6)}>
+            查看更多 ↓
+          </button>
+        )}
+      </div>
+      <details className="stats-fold"><summary>平台数据 · MemeProof Stats</summary>
       <div className="row title">
         <h2>
           <BarChart3 /> MemeProof Stats
@@ -89,62 +147,7 @@ export function Stats({ verify, copy, Avatar, usd }) {
           挑战身份按已提交判断的钱包或游客标识去重，不等于独立真人。有效结算仅含命中和未命中。签名凭证从看板上线起按摘要去重，含公开样本与自动采集。主网存证仅计经本站核对的不同摘要，不含模拟。计数属于服务活动，不能证明外部用户规模。
         </p>
       </details>
-      <div id="mainnet">
-        <div className="row title">
-          <h2>
-            <ShieldCheck />
-            代币存证库
-          </h2>
-          <b>
-            {new Set(files.map((f) => f.token)).size} 个代币 · {files.length} 份记录
-          </b>
-        </div>
-        <p>集中查看公开代币凭证。行情来自 OKX Wallet，独立于签名快照。已确认仅代表存证合约通过核验。</p>
-        <div className="library-tools">
-          <div>
-            {[
-              ['all', '全部'],
-              ['native', 'X Layer'],
-              ['dna', 'Pump.fun'],
-            ].map(([k, t]) => (
-              <button
-                key={k}
-                aria-pressed={k === chain}
-                onClick={() => {
-                  filter(k)
-                  more(6)
-                }}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-          <label>
-            <Search size={16} />
-            <input
-              type="search"
-              value={query}
-              placeholder="搜索名称、代币地址或交易哈希"
-              aria-label="搜索存证"
-              onChange={(e) => {
-                search(e.target.value)
-                more(6)
-              }}
-            />
-          </label>
-        </div>
-        {!matches.length && <p>{ready ? '没有匹配的存证' : error || '正在读取存证…'}</p>}
-        <div className="specimens">
-          {matches.slice(0, limit).map((m) => (
-            <Specimen key={m.digest} {...{ m, verify, copy, Avatar, usd, time: data?.time }} />
-          ))}
-        </div>
-        {matches.length > limit && (
-          <button className="heat-more" onClick={() => more(limit + 6)}>
-            查看更多 ↓
-          </button>
-        )}
-      </div>
+      </details>
     </div>
   )
 }
