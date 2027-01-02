@@ -1,3 +1,5 @@
+import {routers} from './routes.js'
+import {extendIXG} from './ixg.js'
 import {inspectTx} from './actions.js'
 import {mechanism} from './fee-flow.js'
 import {seeds} from './routes.js'
@@ -24,16 +26,30 @@ export async function indexFlows(pool,rpc){
   const head=Number(await rpc('eth_blockNumber'))-12
   if(!Number.isSafeInteger(head)||head<100)return
   const {rows}=await universe(rpc)
+  const prior=(await pool.query("select mint id,max(symbol) symbol from mp.flow_history group by mint")).rows
+
   const symbols=new Map(rows.map(p=>[p.id,p.symbol]))
   const more=rows.map(p=>p.id).filter(id=>!seeds[id])
   const offset=Math.floor(head/100)*40%Math.max(1,more.length)
-  const ids=[...Object.keys(seeds),...more.slice(offset),...more.slice(0,offset)].slice(0,80)
+  const ids=[...new Set([...Object.keys(seeds),...prior.map(p=>p.id),...more.slice(offset),...more.slice(0,offset)])].slice(0,80)
   const cursors=Object.fromEntries((await pool.query('select name,height from mp.flow_cursor')).rows.map(r=>[r.name,Number(r.height)]))
   const origin=cursors.origin??head
   await pool.query("insert into mp.flow_cursor values('origin',$1) on conflict do nothing",[origin])
+  let cycle
+  const recheck=async()=>{
+   const queue=(await pool.query("select mint,txid,symbol from mp.flow_history where mint=any($1) and claim->>'kind'='兑换后转黑洞' and not (claim ? 'reviewed') order by at_ms desc limit 10",[Object.keys(routers)])).rows
+   for(const row of queue){
+    const r=await inspectTx(row.mint,row.txid,rpc)
+    const claims=mechanism([r],[],row.mint).map(c=>({...c,reviewed:true}))
+    await archive(pool,row.mint,row.symbol,claims)
+   }
+  }
+  await extendIXG(pool,rpc,head).catch(()=>console.warn('IXG range pending'))
   for(const name of ['recent','history']){
+   cycle=Date.now()
    let edge=cursors[name]??origin
-   for(let i=0;i<(name==='recent'?2:4);i++){
+   for(let i=0;i<(name==='recent'?3:16);i++){
+    if(Date.now()-cycle>42000)break
     const start=name==='recent'?edge+1:Math.max(0,edge-99)
     const end=name==='recent'?Math.min(edge+100,head):edge
     if(start>end)break
@@ -49,5 +65,7 @@ export async function indexFlows(pool,rpc){
     await pool.query('insert into mp.flow_cursor values($1,$2) on conflict(name) do update set height=excluded.height',[name,edge])
    }
   }
+
+  await recheck().catch(()=>console.warn("Router review pending"))
  }finally{busy=false}
 }

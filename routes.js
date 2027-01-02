@@ -1,5 +1,17 @@
 import {formatUnits,parseUnits} from 'ethers'
+export const routers={
+ "0x196fa5aabd4fae32be6adeddd9e69ee3a55138d9": "0x608618e0daa77f5ce18772eab3a8beac56def000",
+ "0x69d144e18322b8e128c881f0947c76d4001fc9e9": "0xfc023f6351426e6ccd0927686dd4ecdf8d4b4b4b",
+ "0x724fa9f30f7eb86dc7b2fa583f6b9d71f1423b2f": "0x222e0abaf41729d4257965026a201a3fa3f4a5c5",
+ "0xae010fdb73227bf78be11504993e293c660e3915": "0xcc5c9c6b62c6b5d94c5ec67e121ce826c7bf5599",
+ "0xae7bbb5ff13ec13b1ac98bb2879ff0bde2659fdb": "0x088c4fc78adbb448cba507d59f6df30ed8554bc5"
+}
 export const seeds={
+  '0x196fa5aabd4fae32be6adeddd9e69ee3a55138d9':["0xe22d80dfbdcaa9665bff35fca10fcbd16d20f116d3a45a2d4b4abee50991161d","0xcba1501e763ffc9f8517aa051bb0aaec0606b5754476c988fae29ccaf170a0b2","0x1cf4ce75a7da5d1f190222460629c142dc240215452d388b71b45a075bc6f8bb"],
+  '0x69d144e18322b8e128c881f0947c76d4001fc9e9':["0xda356d077039a03363c127a22ffbd485973dff4971bcaa6556d440e424c53beb","0xf2a73f1861bdc53cef2af870f97ca9f329dbea664101a460ae5097c95b3241dd","0x7179e88ee1bff365fe87505ba9b6525556834671f8dd0207bd0e293dfe8baf85"],
+  '0x724fa9f30f7eb86dc7b2fa583f6b9d71f1423b2f':["0xeaf9eec0b99b397e46310e20e6f38034d8278263b1e5a75e27d7b783fb440ff3","0xe578cbcea0cf3c004fffc70832f186edc6ef08fb7812f45f59c9132e202a1b47"],
+  '0xae010fdb73227bf78be11504993e293c660e3915':["0x4631bfaef295bfeede67f96b9640d4428aa5b6879231fbc465bb419464570f44","0x9d4cb5e8b6e6f265a4725a0ed632aa2f40b106ef4e7eecdd6ebbcfd291757265","0x51e9c5b1aefec95f21d423b2b08e1d71882a4f412d5c1681b278906d499803e2"],
+  '0xae7bbb5ff13ec13b1ac98bb2879ff0bde2659fdb':["0x071dffb603cd8c2b7460f103aadb907fd28a1c47dbbf5d356ef231546a9bc4f2","0x5926bd00d61e9b15ee39fda3134bb9da927d69dcff92100e182e6a960a197a76"],
   "0x2d75a31e7aa5149b4fd9633472640c083629fade": [
     "0xd400895e4a0af25f5965d3b17464e64a27ad6d146f456813ff9e6c0cdae8a566",
     "0x34a4ab7125ee8e4b21eaa0710a29a9302053dbdea60537b7914dd607955c3ad7",
@@ -98,7 +110,7 @@ export function detect(token,logs,decimals){
   const entry=(a,b,n)=>find(manager,credit,l=>l.topics[1]===a&&l.topics[2]===b&&l.topics[3]===zero&&words(l)[0]===BigInt(hook)&&words(l)[1]===n)
   if(s.topics[2]===pad(hook)&&words(end)[0]===cost&&words(end)[1]===out&&words(end)[3]===BigInt(hook)&&gross>0n&&parts.length===4&&parts.reduce((a,b)=>a+b,0n)===gross&&entry(zero,pad(hook),gross)&&entry(pad(hook),zero,cost))
    return {...base,kind:'钩子回购转黑洞',gross:formatUnits(gross,18),input:formatUnits(cost,18),method:'同池手续费分配、钩子扣账、兑换和转黑洞金额已核对。扣账可能来自累计余额，未验证各期归属。'}
-  const h='0xe6962a9523ae386c231b195892f0c6cd478ae8ec',router='0xd8add5a1efd70607543d5df52eda2161d33f353e'
+  const h='0xe6962a9523ae386c231b195892f0c6cd478ae8ec',router=routers[token]||'0xd8add5a1efd70607543d5df52eda2161d33f353e'
   const trade=find(h,'0xb426285c5b5aff19571e1707b119c178944655900009a5fd682c1332860d10ec',l=>l.topics[1]===pad(token))
   const [actor,side,input,bought,a,b]=words(trade)
   const final=find(router,'0xcc9fb7682a64c3b74bb456f1c50559e6cd256a523872d739d52334f81b711b23',l=>l.topics[1]===pad(token)&&l.topics[2]===zero)
@@ -149,7 +161,7 @@ export async function accountRoute(f,token,logs,height,rpc,decimals,pairIndex){
    if(auth)return {...f,...auth,kind:'发行钱包回购转黑洞',input:fmt(paid),method:'付款地址 '+tx.from+' 与创建交易发起人及发行事件记录一致。'+(auth.feeTx?'该地址此前领取 '+auth.claimed+' OKB，已核对扣除网络费后的余额变化。':'此前的费用领取暂未核实。')+'余额混用，不能据此确认资金批次、控制人或 0.4% 承诺兑现。'}
    return {...f,accounted:true,walletPaid:fmt(paid),method:'钱包 '+tx.from+' 支付 '+fmt(paid)+' OKB，净兑换与费用合计一致，所得直接转入黑洞。未验证项目方身份及手续费归属。'}
  }
- if(f.kind==='路由回购转黑洞'){
+ if(f.kind==='路由回购转黑洞'&&!routers[token]){
    const vault='0x13c3a0a8493c02fc5a592330025b0af7d62a0a84',router='0xd8add5a1efd70607543d5df52eda2161d33f353e'
    const a=logs.find(l=>l.address==='0xe6962a9523ae386c231b195892f0c6cd478ae8ec'&&l.topics[0]==='0x7c3342e42617562e39a7e6b635c6f1113d521f93db678f79b2573ab6ab506e41'&&l.topics[1]===pad(token)&&l.topics[2]===pad(vault)&&l.topics[3]===zero)
    const b=logs.find(l=>l.address===vault&&l.topics[0]==='0xc88f1e4cad1514f16b46aeaa6ef6fa1a891a616cc15abcf169d384ee028f19ff'&&l.topics[1]===zero&&l.topics[2]===pad(router)&&l.topics[3]===pad(router))

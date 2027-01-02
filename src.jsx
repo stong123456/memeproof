@@ -864,6 +864,7 @@ function LayerClaims({id,verify,onEvidence}){
  <p>{time(s.checked)} · ML-DSA-65 本地验签通过</p>
  <a href={s.source} target="_blank" rel="noreferrer">OKX 合约资料 ↗</a>{' '}
  {safe(s.twitter)&&<a target="_blank" rel="noreferrer" href={s.twitter}>关联 X ↗</a>}
+ {s.ratio&&<div className="finding"><b>IXG · 0.4% 回购核验</b><p>已扫描区块 #{s.ratio.start} 至 #{s.ratio.end} · {s.ratio.trades} 笔成交，{s.ratio.buys} 笔发行钱包回购。</p><p>已观察比例 {s.ratio.ratio}% · {s.ratio.met?'该区间达到目标':'该区间暂低于目标'}，全期仍待核实。</p><details><summary>查看计算依据</summary><p>交易总额 {s.ratio.volume} OKB，按 0.4% 应回购 {s.ratio.target} OKB。已核实回购支出 {s.ratio.paid} OKB。</p><p>交易手续费 {s.ratio.fees} OKB，发行钱包领取 {s.ratio.claimed} OKB。买入按投入金额，卖出按净额加两项费用。只计算该交易池通过已识别路由从发行钱包直接买入并转至黑洞的交易。领取与支出可能跨期，不推定资金批次，不影响履约分。</p></details></div>}
  {s.description&&<blockquote>{s.description}</blockquote>}
  <p>{!s.profileRead?'项目资料暂不可用。':''}本次读取 {s.posts} 条含该合约地址的关联原帖。关联账号不代表已核实项目方身份。仅截止前收录、有 UTC 期限、合约地址单列且能核对链上证据的 X 来源参与判定。镜像仅供参考。</p>
  {s.mentions?.map(m=><details key={m.url}><summary>{!m.primary?'第三方线索 · 未计分':m.bound?'合约匹配':'仅关联账号 · 未计分'} · X 原帖</summary><p>{m.text}</p><a href={m.url} target="_blank" rel="noreferrer">打开原帖 ↗</a></details>)}

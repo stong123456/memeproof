@@ -1,3 +1,4 @@
+import {ixg,ixgReport} from './ixg.js'
 import {archive} from './flow-history.js'
 import {seeds} from './routes.js'
 import {fade,feeHashes,mechanism} from './fee-flow.js'
@@ -188,7 +189,8 @@ async function collect(id,rpc){
    return judge(c,checks.get(c.deadline)||state)
  })
  claims.push(...mechanism(records,earlier,id))
- return signSnapshot({kind:'statement',chain:196,token:id,symbol:q.symbol,source,description,twitter,
+ const ratio=id===ixg&&pool?await ixgReport(pool).catch(()=>null):null
+ return signSnapshot({kind:'statement',ratio,chain:196,token:id,symbol:q.symbol,source,description,twitter,
    checked:Date.now(),state,checks:[...checks.values()].filter(Boolean),claims,posts:bound.length,records,
    mentions:distinct.slice(0,6).map(p=>({url:p.source,text:p.text.slice(0,450),primary:!!p.primary,bound:bound.includes(p)})),profileRead:!!q.at})
 }

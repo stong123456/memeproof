@@ -1,6 +1,11 @@
 import {formatUnits,parseUnits} from 'ethers'
 import {discoverable} from './rank.js'
 const known={
+ '0x196fa5aabd4fae32be6adeddd9e69ee3a55138d9':'安静的鹅',
+ '0x69d144e18322b8e128c881f0947c76d4001fc9e9':'XENO',
+ '0x724fa9f30f7eb86dc7b2fa583f6b9d71f1423b2f':'OKBALL',
+ '0xae010fdb73227bf78be11504993e293c660e3915':'XLEND',
+ '0xae7bbb5ff13ec13b1ac98bb2879ff0bde2659fdb':'XITTY',
   "0x2d75a31e7aa5149b4fd9633472640c083629fade": "FADE",
   "0x1540fda908099716b6225ebe977c74d93fc40100": "X0100",
   "0xc32161dfd159739e44375388cb89af82f8d1bcfe": "Superburn",
@@ -53,7 +58,7 @@ export async function buybacks(pool,period){
  const task=pool.query("select mint,jsonb_build_object('claims',jsonb_agg(claim),'symbol',max(symbol)) body from mp.flow_history where at_ms between $1 and $2 group by mint",[from,at]).then(({rows})=>{
   const result=aggregate(rows)
   const earliest=result.reduce((n,g)=>Math.min(n,g.rows.at(-1).at),at)
-  return {at,earliest,period,rows:result}
+  return pool.query('select name,height from mp.flow_cursor').then(({rows})=>({at,earliest,period,rows:result,scan:Object.fromEntries(rows.map(x=>[x.name,Number(x.height)]))}))
  })
  cache.set(period,{task,until:at+45000})
  return task
